@@ -1,16 +1,20 @@
 """FloraVision AI - Interactive Feature Guide Panel.
 
-Provides a scrollable right-hand exploration panel with 8 interactive feature
-cards, beginner-friendly gesture instructions, and 'Coming Soon' indicators.
+Scrollable right-hand exploration panel containing all 8 live feature cards,
+accessible keyboard navigation (Tab + Enter/Space), category badges, and an
+instruction spotlight box.
 """
 
-from PySide6.QtCore import Signal, Qt
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import (
     QFrame,
-    QVBoxLayout,
     QHBoxLayout,
     QLabel,
     QScrollArea,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -18,7 +22,7 @@ from config.settings import FEATURES, FeatureItem, THEME_COLORS
 
 
 class FeatureCard(QFrame):
-    """Individual selectable card representing a vision feature."""
+    """Individual selectable & keyboard-accessible feature mode card."""
 
     clicked = Signal(object)
 
@@ -26,21 +30,25 @@ class FeatureCard(QFrame):
         super().__init__(parent)
         self.feature = feature
         self.is_selected = False
+        self.setObjectName(f"featureCard_{feature.id}")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"{feature.name} mode")
+        self.setAccessibleDescription(feature.short_instruction)
+        self.setToolTip(f"Switch to {feature.name}")
         self._init_ui()
 
     def _init_ui(self) -> None:
         self.setProperty("class", "featureCard")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(6)
+        layout.setContentsMargins(13, 10, 13, 10)
+        layout.setSpacing(5)
 
-        # Header Row: Icon + Title + "Coming Soon" Pill
         header_row = QHBoxLayout()
         header_row.setSpacing(8)
 
         icon_lbl = QLabel(self.feature.icon, self)
-        icon_lbl.setStyleSheet("font-size: 18px;")
+        icon_lbl.setStyleSheet("font-size: 17px;")
         header_row.addWidget(icon_lbl)
 
         title_lbl = QLabel(self.feature.name, self)
@@ -49,37 +57,45 @@ class FeatureCard(QFrame):
 
         header_row.addStretch()
 
-        if self.feature.coming_soon:
-            badge = QLabel("Coming Soon", self)
-            badge.setProperty("class", "comingSoonPill")
-            header_row.addWidget(badge)
+        badge_class = {
+            "vision": "badgeVision",
+            "effects": "badgeEffects",
+            "interactive": "badgeInteractive",
+        }.get(self.feature.category, "badgeVision")
+        badge_text = "Coming Soon" if self.feature.coming_soon else self.feature.badge_text
+        badge = QLabel(badge_text, self)
+        badge.setObjectName(f"featureBadge_{self.feature.id}")
+        badge.setProperty("class", badge_class)
+        header_row.addWidget(badge)
 
         layout.addLayout(header_row)
 
-        # Instruction Text
         desc_lbl = QLabel(self.feature.short_instruction, self)
         desc_lbl.setProperty("class", "featureDesc")
         desc_lbl.setWordWrap(True)
         layout.addWidget(desc_lbl)
 
     def set_selected(self, selected: bool) -> None:
-        """Update selected state and visual accent border."""
         self.is_selected = selected
-        if selected:
-            self.setProperty("class", "featureCardSelected")
-        else:
-            self.setProperty("class", "featureCard")
+        self.setProperty("class", "featureCardSelected" if selected else "featureCard")
         self.style().unpolish(self)
         self.style().polish(self)
 
     def mousePressEvent(self, event) -> None:  # type: ignore
-        """Handle mouse click to select this feature card."""
+        self.setFocus()
         self.clicked.emit(self.feature)
         super().mousePressEvent(event)
 
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit(self.feature)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
 
 class GuideWidget(QFrame):
-    """Right-hand side container for feature cards and active feature spotlight."""
+    """Right-hand container for the 8 interactive feature mode cards."""
 
     feature_selected = Signal(object)
 
@@ -91,39 +107,25 @@ class GuideWidget(QFrame):
 
     def _init_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 18, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(14, 15, 14, 14)
+        layout.setSpacing(10)
 
-        # Section Header
         header_box = QVBoxLayout()
-        header_box.setSpacing(4)
+        header_box.setSpacing(2)
 
-        title = QLabel("Explore Features", self)
+        title = QLabel("Feature Modes", self)
         title.setStyleSheet(
-            f"""
-            QLabel {{
-                font-size: 16px;
-                font-weight: 700;
-                color: {THEME_COLORS['text_primary']};
-            }}
-            """
+            f"font-size: 15.5px; font-weight: 700; color: {THEME_COLORS['text_primary']};"
         )
         header_box.addWidget(title)
 
-        subtitle = QLabel("Select a feature to view gesture instructions.", self)
+        subtitle = QLabel("Select a card to activate its live pipeline.", self)
         subtitle.setStyleSheet(
-            f"""
-            QLabel {{
-                font-size: 12px;
-                color: {THEME_COLORS['text_secondary']};
-            }}
-            """
+            f"font-size: 11.5px; color: {THEME_COLORS['text_secondary']};"
         )
         header_box.addWidget(subtitle)
-
         layout.addLayout(header_box)
 
-        # Scrollable Cards Area
         scroll_area = QScrollArea(self)
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QFrame.Shape.NoFrame)
@@ -131,8 +133,8 @@ class GuideWidget(QFrame):
 
         scroll_content = QWidget()
         scroll_layout = QVBoxLayout(scroll_content)
-        scroll_layout.setContentsMargins(0, 4, 8, 4)
-        scroll_layout.setSpacing(10)
+        scroll_layout.setContentsMargins(0, 2, 6, 2)
+        scroll_layout.setSpacing(8)
 
         for feature in FEATURES:
             card = FeatureCard(feature, scroll_content)
@@ -144,64 +146,52 @@ class GuideWidget(QFrame):
         scroll_area.setWidget(scroll_content)
         layout.addWidget(scroll_area, stretch=1)
 
-        # Detail Spotlight Box for Currently Selected Feature
+        # Spotlight detail box
         self.spotlight_box = QFrame(self)
         self.spotlight_box.setStyleSheet(
-            f"""
-            QFrame {{
-                background-color: {THEME_COLORS['bg_surface_alt']};
-                border: 1px solid {THEME_COLORS['border_light']};
-                border-radius: 12px;
-            }}
-            """
+            f"QFrame {{"
+            f"  background-color: {THEME_COLORS['bg_surface_alt']};"
+            f"  border: 1px solid {THEME_COLORS['border_light']};"
+            f"  border-radius: 12px;"
+            f"}}"
         )
         spotlight_layout = QVBoxLayout(self.spotlight_box)
-        spotlight_layout.setContentsMargins(14, 12, 14, 12)
-        spotlight_layout.setSpacing(6)
+        spotlight_layout.setContentsMargins(12, 10, 12, 10)
+        spotlight_layout.setSpacing(5)
 
-        self.spotlight_title = QLabel("Gesture Instruction", self.spotlight_box)
+        self.spotlight_title = QLabel("Mode Guide", self.spotlight_box)
         self.spotlight_title.setStyleSheet(
-            f"""
-            QLabel {{
-                font-size: 13px;
-                font-weight: 700;
-                color: {THEME_COLORS['accent_violet']};
-            }}
-            """
+            f"font-size: 12.5px; font-weight: 700; color: {THEME_COLORS['accent_violet']}; border: none;"
         )
         spotlight_layout.addWidget(self.spotlight_title)
 
         self.spotlight_desc = QLabel("", self.spotlight_box)
         self.spotlight_desc.setWordWrap(True)
         self.spotlight_desc.setStyleSheet(
-            f"""
-            QLabel {{
-                font-size: 12px;
-                color: {THEME_COLORS['text_secondary']};
-                line-height: 1.4;
-            }}
-            """
+            f"font-size: 11.5px; color: {THEME_COLORS['text_secondary']}; border: none;"
         )
         spotlight_layout.addWidget(self.spotlight_desc)
-
         layout.addWidget(self.spotlight_box)
 
-        # Select first feature by default
         if self.cards:
             self._select_feature(FEATURES[0])
 
     def _on_card_clicked(self, feature: FeatureItem) -> None:
-        """Handle user selection of a feature card."""
         self._select_feature(feature)
         self.feature_selected.emit(feature)
 
+    def select_feature_by_id(self, feature_id: str) -> None:
+        for feature in FEATURES:
+            if feature.id == feature_id:
+                self._select_feature(feature)
+                return
+
     def _select_feature(self, feature: FeatureItem) -> None:
-        """Update visual highlight and populate detail spotlight."""
         for card in self.cards:
             card.set_selected(card.feature.id == feature.id)
 
-        self.spotlight_title.setText(f"{feature.icon} {feature.name} • Guide")
+        self.spotlight_title.setText(f"{feature.icon} {feature.name} • Active Guide")
         self.spotlight_desc.setText(
             f"{feature.short_instruction}\n\n"
-            f"💡 Technical Detail: {feature.detail_description}"
+            f"{feature.detail_description}"
         )

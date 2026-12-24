@@ -1,14 +1,14 @@
-"""FloraVision AI - UI Theme & Stylesheets.
+"""FloraVision AI - Botanical AI UI Theme & Stylesheets.
 
-Provides modern, technology-inspired styling with a clean light background,
-white card panels, soft blue & violet accents, rounded corners, and crisp typography.
+Refined light slate, soft blue, deep violet, and muted botanical emerald palette
+with high-contrast typography, accessible focus indicators, and rounded cards.
 """
 
 from config.settings import THEME_COLORS
 
 
 def get_application_stylesheet() -> str:
-    """Return the global QSS stylesheet for the FloraVision AI desktop application."""
+    """Return the global QSS stylesheet for FloraVision AI."""
     c = THEME_COLORS
     return f"""
     /* Global Application Reset */
@@ -21,6 +21,12 @@ def get_application_stylesheet() -> str:
 
     QMainWindow {{
         background-color: {c['bg_main']};
+    }}
+
+    /* Accessible Focus Outlines */
+    QPushButton:focus, QComboBox:focus, QSlider:focus, QCheckBox:focus {{
+        outline: 2px solid {c['border_focus']};
+        outline-offset: 1px;
     }}
 
     /* Scrollbars */
@@ -63,7 +69,7 @@ def get_application_stylesheet() -> str:
     }}
 
     QLabel#appTitle {{
-        font-size: 20px;
+        font-size: 19px;
         font-weight: 700;
         color: {c['text_primary']};
         letter-spacing: -0.3px;
@@ -75,22 +81,25 @@ def get_application_stylesheet() -> str:
         color: {c['accent_violet']};
     }}
 
-    /* Status Badges */
-    QLabel.statusBadge {{
-        padding: 5px 12px;
-        border-radius: 12px;
-        font-size: 11px;
-        font-weight: 600;
-    }}
-
-    QLabel#cameraStatusBadge {{
+    /* ComboBoxes (Camera & Resolution selectors) */
+    QComboBox {{
         background-color: {c['bg_surface_alt']};
-        color: {c['text_secondary']};
+        color: {c['text_primary']};
         border: 1px solid {c['border_light']};
-        border-radius: 14px;
-        padding: 6px 14px;
+        border-radius: 9px;
+        padding: 5px 10px;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 500;
+    }}
+    QComboBox:hover {{
+        border-color: {c['accent_violet_soft']};
+    }}
+    QComboBox QAbstractItemView {{
+        background-color: {c['bg_surface']};
+        color: {c['text_primary']};
+        selection-background-color: {c['accent_violet_subtle']};
+        selection-color: {c['accent_violet']};
+        border: 1px solid {c['border_light']};
     }}
 
     /* Buttons */
@@ -99,15 +108,16 @@ def get_application_stylesheet() -> str:
         color: {c['text_on_accent']};
         border: none;
         border-radius: 10px;
-        padding: 8px 18px;
-        font-size: 13px;
+        padding: 7px 16px;
+        font-size: 12.5px;
         font-weight: 600;
     }}
     QPushButton.primaryBtn:hover {{
         background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['accent_blue_hover']}, stop:1 {c['accent_violet_hover']});
     }}
-    QPushButton.primaryBtn:pressed {{
-        background: {c['accent_violet_hover']};
+    QPushButton.primaryBtn:disabled {{
+        background: #CBD5E1;
+        color: #F8FAFC;
     }}
 
     QPushButton.secondaryBtn {{
@@ -115,8 +125,8 @@ def get_application_stylesheet() -> str:
         color: {c['text_secondary']};
         border: 1px solid {c['border_light']};
         border-radius: 10px;
-        padding: 8px 16px;
-        font-size: 13px;
+        padding: 7px 14px;
+        font-size: 12.5px;
         font-weight: 600;
     }}
     QPushButton.secondaryBtn:hover {{
@@ -124,8 +134,45 @@ def get_application_stylesheet() -> str:
         color: {c['text_primary']};
         border-color: #CBD5E1;
     }}
-    QPushButton.secondaryBtn:pressed {{
-        background-color: #E2E8F0;
+    QPushButton.secondaryBtn:disabled {{
+        color: #94A3B8;
+        background-color: #F8FAFC;
+    }}
+
+    QPushButton.dangerBtn {{
+        background-color: #FEE2E2;
+        color: #B91C1C;
+        border: 1px solid #FCA5A5;
+        border-radius: 9px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 700;
+    }}
+    QPushButton.dangerBtn:hover {{
+        background-color: #FECACA;
+        border-color: #EF4444;
+    }}
+    QPushButton.dangerBtn:disabled {{
+        background-color: #F8FAFC;
+        color: #94A3B8;
+        border-color: {c['border_light']};
+    }}
+
+    QPushButton.safeEnableBtn {{
+        background-color: {c['accent_botanical']};
+        color: #FFFFFF;
+        border: none;
+        border-radius: 9px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+    QPushButton.safeEnableBtn:hover {{
+        background-color: #047857;
+    }}
+    QPushButton.safeEnableBtn:disabled {{
+        background-color: #CBD5E1;
+        color: #F8FAFC;
     }}
 
     /* Feature Item Cards */
@@ -135,8 +182,11 @@ def get_application_stylesheet() -> str:
         border-radius: 12px;
     }}
     QFrame.featureCard:hover {{
-        border-color: #CBD5E1;
+        border-color: #C4B5FD;
         background-color: {c['bg_hover']};
+    }}
+    QFrame.featureCard:focus {{
+        border: 1.5px solid {c['border_focus']};
     }}
     QFrame.featureCardSelected {{
         background-color: {c['accent_violet_subtle']};
@@ -145,42 +195,81 @@ def get_application_stylesheet() -> str:
     }}
 
     QLabel.featureTitle {{
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 600;
         color: {c['text_primary']};
     }}
     QLabel.featureDesc {{
-        font-size: 12px;
+        font-size: 11.5px;
         color: {c['text_secondary']};
-        line-height: 1.4;
     }}
-    QLabel.comingSoonPill {{
-        background-color: #FEF3C7;
-        color: #B45309;
+    QLabel.badgeVision {{
+        background-color: {c['accent_botanical_subtle']};
+        color: {c['accent_botanical']};
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 8px;
+    }}
+    QLabel.badgeEffects {{
+        background-color: {c['accent_violet_subtle']};
+        color: {c['accent_violet']};
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 8px;
+    }}
+    QLabel.badgeInteractive {{
+        background-color: {c['accent_blue_subtle']};
+        color: {c['accent_blue_hover']};
         font-size: 10px;
         font-weight: 700;
         padding: 2px 8px;
         border-radius: 8px;
     }}
 
-    /* Detection Status Pill Indicators */
+    /* Telemetry Metric Cards */
     QFrame.metricCard {{
         background-color: {c['bg_surface_alt']};
         border: 1px solid {c['border_light']};
         border-radius: 10px;
-        padding: 8px 12px;
     }}
     QLabel.metricLabel {{
-        font-size: 11px;
-        font-weight: 600;
+        font-size: 10px;
+        font-weight: 700;
         color: {c['text_muted']};
-        text-transform: uppercase;
         letter-spacing: 0.5px;
     }}
     QLabel.metricValue {{
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 700;
         color: {c['text_primary']};
+    }}
+
+    /* Contextual Feature Controls Strip */
+    QFrame.controlBar {{
+        background-color: {c['bg_surface_alt']};
+        border: 1px solid {c['border_light']};
+        border-radius: 10px;
+    }}
+
+    /* Sliders */
+    QSlider::groove:horizontal {{
+        height: 5px;
+        background: #CBD5E1;
+        border-radius: 3px;
+    }}
+    QSlider::sub-page:horizontal {{
+        background: {c['accent_violet']};
+        border-radius: 3px;
+    }}
+    QSlider::handle:horizontal {{
+        background: {c['bg_surface']};
+        border: 2px solid {c['accent_violet']};
+        width: 14px;
+        height: 14px;
+        margin: -5px 0;
+        border-radius: 8px;
     }}
 
     /* Bottom Status Bar */

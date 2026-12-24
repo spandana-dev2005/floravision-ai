@@ -1,17 +1,20 @@
-"""FloraVision AI - Finger Counter.
+"""FloraVision AI - Deprecated Finger Counter Compatibility Wrapper.
 
-Calculates open/folded state of individual fingers and aggregates
-total finger count (0 to 5) from hand landmarks.
+.. deprecated:: 0.2.0
+    Use :mod:`src.tracking.finger_counter` directly. This module re-exports
+    the real implementation to preserve compatibility with any external imports.
 """
 
-from typing import List, Dict, Any
+from src.tracking.finger_counter import (
+    FingerCounter,
+    FingerState,
+    FrameFingerResult,
+    HandFingerResult,
+)
 
-
-class FingerCounter:
-    """Computes extended finger counts from landmark coordinates."""
-
-    FINGER_TIPS = [4, 8, 12, 16, 20]  # Thumb, Index, Middle, Ring, Pinky
-
-    def count_fingers(self, landmarks: List[Dict[str, Any]]) -> int:
-        """Calculate count of extended fingers."""
-        return 0
+__all__ = [
+    "FingerCounter",
+    "FingerState",
+    "FrameFingerResult",
+    "HandFingerResult",
+]

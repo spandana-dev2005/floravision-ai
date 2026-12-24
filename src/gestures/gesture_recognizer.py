@@ -39,7 +39,8 @@ class GestureResult:
     handedness: str             # "Left" or "Right"
     gesture: str                # Human-readable gesture label
     emoji: str                  # Representative emoji
-    confidence: float = 1.0    # Reserved for future confidence scoring
+    confidence: float = 1.0     # Reserved for future confidence scoring
+    track_id: int = -1          # Persistent cross-frame ID when available
 
 
 @dataclass
@@ -181,27 +182,13 @@ def _get_finger_states(lm: Sequence[Any], handedness: str) -> Dict[str, bool]:
 # Core classifier
 # ---------------------------------------------------------------------------
 
-def classify_gesture(lm: Sequence[Any], handedness: str) -> str:
-    """Classify the hand pose into one of the six named gesture labels.
-
-    Args:
-        lm:          Sequence of 21 landmark objects with `.x` and `.y` attributes
-                     (normalised [0, 1] coordinates).
-        handedness:  "Left" or "Right" string (used for thumb lateral check).
-
-    Returns:
-        One of the GESTURE_* label strings.
-    """
-    if len(lm) < 21:
-        return GESTURE_UNKNOWN
-
-    fs = _get_finger_states(lm, handedness)
-
-    thumb  = fs["Thumb"]
-    index  = fs["Index"]
-    middle = fs["Middle"]
-    ring   = fs["Ring"]
-    pinky  = fs["Pinky"]
+def _classify_from_finger_states(fs: Dict[str, bool]) -> str:
+    """Map a FingerCounter finger_states dictionary to a named gesture."""
+    thumb  = bool(fs.get("Thumb", False))
+    index  = bool(fs.get("Index", False))
+    middle = bool(fs.get("Middle", False))
+    ring   = bool(fs.get("Ring", False))
+    pinky  = bool(fs.get("Pinky", False))
 
     # ✊ Fist — no fingers raised
     if not thumb and not index and not middle and not ring and not pinky:
@@ -228,6 +215,32 @@ def classify_gesture(lm: Sequence[Any], handedness: str) -> str:
         return GESTURE_ROCK
 
     return GESTURE_UNKNOWN
+
+
+def classify_gesture(
+    lm: Sequence[Any],
+    handedness: str,
+    finger_states: Optional[Dict[str, bool]] = None,
+) -> str:
+    """Classify the hand pose into one of the six named gesture labels.
+
+    Args:
+        lm:            Sequence of 21 landmark objects with `.x` and `.y` attributes.
+        handedness:    "Left" or "Right" string (used for thumb lateral check).
+        finger_states: Optional precomputed dict from FingerCounter to avoid
+                       re-running finger geometry.
+
+    Returns:
+        One of the GESTURE_* label strings.
+    """
+    if finger_states:
+        return _classify_from_finger_states(finger_states)
+
+    if len(lm) < 21:
+        return GESTURE_UNKNOWN
+
+    fs = _get_finger_states(lm, handedness)
+    return _classify_from_finger_states(fs)
 
 
 # ---------------------------------------------------------------------------
@@ -276,58 +289,104 @@ class GestureSmoother:
 class GestureRecognizer:
     """Identifies predefined static hand gestures from MediaPipe landmarks.
 
-    Maintains per-hand temporal smoothers indexed by hand order (0, 1).
+    Maintains independent per-hand temporal smoothers keyed by stable
+    ``track_id`` (falling back to handedness label or list index).
     """
 
     def __init__(self, smoothing_window: int = 7) -> None:
         self._smoothing_window = smoothing_window
-        # Dict[hand_index -> GestureSmoother]
-        self._smoothers: Dict[int, GestureSmoother] = {}
+        # Dict[stable_hand_key -> GestureSmoother]
+        self._smoothers: Dict[Any, GestureSmoother] = {}
 
-    def _get_smoother(self, hand_index: int) -> GestureSmoother:
-        if hand_index not in self._smoothers:
-            self._smoothers[hand_index] = GestureSmoother(self._smoothing_window)
-        return self._smoothers[hand_index]
+    def _get_smoother(self, hand_key: Any) -> GestureSmoother:
+        if hand_key not in self._smoothers:
+            self._smoothers[hand_key] = GestureSmoother(self._smoothing_window)
+        return self._smoothers[hand_key]
 
-    def recognize_all(self, detected_hands: List[Any]) -> FrameGestureResult:
+    def reset(self) -> None:
+        """Clear all per-hand smoothing histories."""
+        for smoother in self._smoothers.values():
+            smoother.reset()
+        self._smoothers.clear()
+
+    @staticmethod
+    def _build_hand_key(hand: Any, index: int) -> Any:
+        track_id = int(getattr(hand, "track_id", -1))
+        if track_id >= 0:
+            return ("track", track_id)
+        handedness = str(getattr(hand, "handedness", "Unknown")).lower()
+        if handedness in ("left", "right"):
+            return ("hand", handedness, index)
+        return ("idx", index)
+
+    @staticmethod
+    def _find_finger_states(
+        hand: Any,
+        index: int,
+        finger_result: Any,
+    ) -> Optional[Dict[str, bool]]:
+        if finger_result is None or not hasattr(finger_result, "hands"):
+            return None
+        fr_hands = getattr(finger_result, "hands", [])
+        track_id = int(getattr(hand, "track_id", -1))
+        if track_id >= 0:
+            for fh in fr_hands:
+                if int(getattr(fh, "track_id", -2)) == track_id:
+                    return getattr(fh, "finger_states", None)
+        handedness = str(getattr(hand, "handedness", "")).lower()
+        if handedness:
+            for fh in fr_hands:
+                if str(getattr(fh, "handedness", "")).lower() == handedness:
+                    return getattr(fh, "finger_states", None)
+        if index < len(fr_hands):
+            return getattr(fr_hands[index], "finger_states", None)
+        return None
+
+    def recognize_all(
+        self,
+        detected_hands: List[Any],
+        finger_result: Any = None,
+    ) -> FrameGestureResult:
         """Classify gestures for every hand in the current frame.
 
-        Args:
-            detected_hands: List of DetectedHand objects from HandTracker.
-
-        Returns:
-            FrameGestureResult with per-hand GestureResult objects and a
-            combined display string.
+        Reuses ``finger_result`` from FingerCounter when provided so finger
+        geometry is evaluated only once per frame.
         """
-        # Prune smoothers for hands that are no longer tracked
-        active_indices = set(range(len(detected_hands)))
-        for idx in list(self._smoothers.keys()):
-            if idx not in active_indices:
-                self._smoothers[idx].reset()
-                del self._smoothers[idx]
-
         if not detected_hands:
+            self.reset()
             return FrameGestureResult(
                 hands=[],
                 display_text="No gesture detected",
             )
 
         hand_results: List[GestureResult] = []
+        active_keys = set()
 
         for i, hand in enumerate(detected_hands):
             handedness = getattr(hand, "handedness", "Unknown")
+            track_id = int(getattr(hand, "track_id", -1))
             lm = getattr(hand, "landmarks", [])
+            hand_key = self._build_hand_key(hand, i)
+            active_keys.add(hand_key)
 
-            raw = classify_gesture(lm, handedness)
-            smoothed = self._get_smoother(i).update(raw)
+            finger_states = self._find_finger_states(hand, i, finger_result)
+            raw = classify_gesture(lm, handedness, finger_states=finger_states)
+            smoothed = self._get_smoother(hand_key).update(raw)
 
             hand_results.append(
                 GestureResult(
                     handedness=handedness,
                     gesture=smoothed,
                     emoji=GESTURE_EMOJIS.get(smoothed, "❓"),
+                    track_id=track_id,
                 )
             )
+
+        # Prune smoothers for hands that are no longer tracked
+        for key in list(self._smoothers.keys()):
+            if key not in active_keys:
+                self._smoothers[key].reset()
+                del self._smoothers[key]
 
         display_text = self._format_display(hand_results)
 

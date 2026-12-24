@@ -6,10 +6,17 @@ handedness classification, and high-visibility skeletal overlay rendering.
 
 import os
 import sys
+import tempfile
+import threading
 import urllib.request
 from dataclasses import dataclass, field
 from typing import List, Tuple, Optional, Any
 import numpy as np
+
+from src.core.logging_config import get_logger, resource_path
+
+_logger = get_logger("hand_tracker")
+_MODEL_DOWNLOAD_LOCK = threading.Lock()
 
 try:
     import cv2
@@ -60,6 +67,7 @@ class DetectedHand:
     handedness: str                           # "Left" or "Right"
     confidence: float                         # Inference confidence score
     landmarks: List[LandmarkPoint] = field(default_factory=list)  # 21 points
+    track_id: int = -1                        # Persistent cross-frame ID assigned by HandIdentityTracker
 
     @property
     def landmark_count(self) -> int:
@@ -140,16 +148,10 @@ class HandTracker:
             except Exception:
                 pass
 
-            # Determine local model path
-            project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            model_dir = os.path.join(project_root, "assets", "models")
-            os.makedirs(model_dir, exist_ok=True)
-            model_path = os.path.join(model_dir, "hand_landmarker.task")
-
-            if not os.path.exists(model_path) or os.path.getsize(model_path) < 1000:
-                print(f"[HandTracker] Downloading MediaPipe hand landmark model asset to {model_path}...")
-                urllib.request.urlretrieve(self.MODEL_URL, model_path)
-                print("[HandTracker] Model asset downloaded successfully.")
+            # Determine local model path (supports PyInstaller frozen bundles)
+            model_path = self._ensure_model()
+            if model_path is None:
+                return
 
             options = HandLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=model_path),
@@ -161,13 +163,62 @@ class HandTracker:
             self.detector = HandLandmarker.create_from_options(options)
             self.backend = "tasks"
             self._frame_timestamp_ms = 0
-            print(f"[HandTracker] Successfully initialized MediaPipe HandLandmarker via Tasks API VIDEO mode (model: {model_path})")
+            _logger.info("Initialized MediaPipe HandLandmarker (Tasks VIDEO mode, model=%s)", os.path.basename(model_path))
             return
         except Exception as exc:
             self.error_message = f"Failed to initialize MediaPipe Tasks HandLandmarker: {exc}"
-            print(f"[HandTracker] ERROR: {self.error_message}", file=sys.stderr)
+            _logger.error("%s", self.error_message)
             self.detector = None
             self.backend = "none"
+
+    def _ensure_model(self, allow_download: bool = True, timeout: float = 15.0) -> Optional[str]:
+        """Resolve local hand_landmarker.task or safely download if absent."""
+        model_path = resource_path("assets", "models", "hand_landmarker.task")
+        if os.path.exists(model_path) and os.path.getsize(model_path) > 100_000:
+            return model_path
+
+        if not allow_download:
+            self.error_message = (
+                f"Hand landmarker model not found locally at {model_path}. "
+                "Place hand_landmarker.task there for offline use."
+            )
+            _logger.warning("%s", self.error_message)
+            return None
+
+        model_dir = os.path.dirname(model_path)
+        with _MODEL_DOWNLOAD_LOCK:
+            if os.path.exists(model_path) and os.path.getsize(model_path) > 100_000:
+                return model_path
+            tmp_path: Optional[str] = None
+            try:
+                os.makedirs(model_dir, exist_ok=True)
+                _logger.info("Downloading hand_landmarker.task to %s", model_path)
+                with tempfile.NamedTemporaryFile(
+                    dir=model_dir, prefix="hand_landmarker_", suffix=".tmp", delete=False
+                ) as tmp_file:
+                    tmp_path = tmp_file.name
+                    req = urllib.request.Request(self.MODEL_URL, headers={"User-Agent": "FloraVisionAI/0.2"})
+                    with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        while True:
+                            chunk = resp.read(65536)
+                            if not chunk:
+                                break
+                            tmp_file.write(chunk)
+                if os.path.getsize(tmp_path) < 100_000:
+                    raise ValueError("Downloaded hand_landmarker.task is unexpectedly small.")
+                os.replace(tmp_path, model_path)
+                tmp_path = None
+                return model_path
+            except Exception as exc:
+                self.error_message = f"Hand landmarker model missing and download failed: {exc}"
+                _logger.error("%s", self.error_message)
+                return None
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
 
     @property
     def is_available(self) -> bool:

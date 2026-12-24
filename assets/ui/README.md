@@ -1,7 +1,8 @@
 # FloraVision AI - UI Assets
 
-This directory stores branding logos, custom vector icons, and UI visual decorations.
+Original local vector and raster branding assets used by the PySide6 interface and Windows packaging:
 
-### Contents:
-- `app_icon.png`: Main application window icon
-- `camera_placeholder.svg`: Vector placeholder for camera feed
+- `floravision_logo.svg`: Header brand mark (Botanical AI emblem)
+- `camera_placeholder.svg`: Inactive camera viewport illustration
+- `app_icon.png`: Raster window icon (256×256, RGBA)
+- `app_icon.ico`: Multi-resolution Windows icon for PyInstaller packaging

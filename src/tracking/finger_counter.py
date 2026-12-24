@@ -38,6 +38,7 @@ class HandFingerResult:
     handedness: str                        # "Left" or "Right"
     raised_count: int                      # Total raised fingers on this hand (0-5)
     finger_states: Dict[str, bool] = field(default_factory=dict)  # {"Thumb": False, "Index": True, ...}
+    track_id: int = -1                     # Persistent hand track ID when available
 
     def is_finger_raised(self, finger_name: str) -> bool:
         """Check if a specific finger is raised."""
@@ -96,6 +97,7 @@ class FingerCounter:
     def _analyze_single_hand(self, hand: Any) -> HandFingerResult:
         """Analyze landmark geometry of a single hand to determine raised fingers."""
         handedness = getattr(hand, "handedness", "Unknown")
+        track_id = int(getattr(hand, "track_id", -1))
         landmarks = getattr(hand, "landmarks", [])
 
         # Validate that we have the full 21 MediaPipe landmarks
@@ -104,6 +106,7 @@ class FingerCounter:
                 handedness=handedness,
                 raised_count=0,
                 finger_states={name: False for name in ["Thumb", "Index", "Middle", "Ring", "Pinky"]},
+                track_id=track_id,
             )
 
         wrist = landmarks[WRIST_INDEX]
@@ -179,6 +182,7 @@ class FingerCounter:
             handedness=handedness,
             raised_count=raised_count,
             finger_states=finger_states,
+            track_id=track_id,
         )
 
     def _dist(self, p1: Any, p2: Any) -> float:
