@@ -1,0 +1,1 @@
+"""FloraVision AI - Configuration Package."""

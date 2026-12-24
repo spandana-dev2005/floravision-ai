@@ -1,0 +1,16 @@
+# FloraVision AI - Python Dependencies
+# Tagline: "Your Hands. Your Imagination. AI in Motion."
+
+# Desktop Graphical User Interface
+PySide6>=6.5.0
+
+# Computer Vision & Machine Learning
+opencv-python>=4.8.0
+mediapipe>=0.10.0
+numpy>=1.24.0
+
+# Image Processing & Alpha Transparency
+Pillow>=10.0.0
+
+# Virtual Mouse & Automation
+pyautogui>=0.9.54
