@@ -1,8 +1,8 @@
 {
   "name": "floravision-web",
   "private": true,
-  "version": "3.0.0",
-  "description": "FloraVision AI 3.0 — Beyond Touch: immersive spatial AI web experience, Gesture Garden, original animated companions, Gesture Composer, and Developer Lab.",
+  "version": "4.0.0",
+  "description": "FloraVision AI 4.0 — Beyond Touch: camera-first Magic overlays, full-size Air Canvas, sculpted 3D Living Garden, original animated companions, and safe Gesture Rules.",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-wasm.mjs",

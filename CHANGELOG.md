@@ -1,21 +1,24 @@
 # Changelog
 
-## v3.0.0 — Beyond Touch (2026-12-25)
+## v4.0.0 — Experience Redesign & Release Refinement (2026-12-25)
 
-### Added — FloraVision Web (`web/`) & Shared Contracts (`shared/`)
-- **Shared JSON Specifications:** Added `shared/schemas/gesture-rule.schema.json`, `shared/gesture-specifications/gestures.json`, and `shared/test-fixtures/landmark-fixtures.json` with cross-language contract tests in both Python (`tests/test_shared_fixtures.py`) and TypeScript (`web/tests/unit/gestures.test.ts`).
-- **Immersive 8-Section Landing Page:** React 19 + Three.js + R3F + GSAP ScrollTrigger botanical journey with hero seed-to-flower awakening, pointer parallax, Pause/Play motion toggle (WCAG 2.2.2), reduced-motion support, WebGL SVG fallback, and Skip Intro.
-- **Original Procedural 3D Companions:** Built **Bloom**, **Sprout**, **Lumi** (layered rounded wings), and **Nimbus** driven by a delta-time animation state machine across 12 states.
-- **Flagship Gesture Garden:** Floating botanical island with moss rim, stone-rimmed lily pond, warm lantern, InstancedMesh drifting petals, butterflies, raycast drag-and-drop, persistent IndexedDB storage (max 40 flowers), and full keyboard/mouse/touch Demo Mode.
-- **Real Browser Computer Vision Engine:** Lazy-loaded `@mediapipe/tasks-vision` (GPU→CPU fallback), local `hand_landmarker.task` + build-time WASM staging, `HandIdentityTracker`, and typed `GestureEventEngine` (debounce, pinch hysteresis, two-hand scale, tracking-loss resets).
-- **Gesture Composer:** Validated JSON rule engine (`WHEN` gesture `DO` safe registered action), conflict warnings, cooldowns, IndexedDB persistence, and JSON import/export validation.
-- **Web Air Canvas (P1):** 5 brush engines (`Classic`, `Neon`, `Floral`, `Particle`, `Rainbow`), 6 colors, eraser, bounded 30-step undo/redo, PNG export, and live Index-only gesture drawing.
-- **Custom Gesture Trainer (Experimental P1):** Transparent nearest-centroid classifier with wrist/scale/handedness normalization, temporal train/eval split, unknown rejection threshold, and local persistence.
-- **Developer Lab:** Real measured runtime metrics (`N/A` when unavailable), 21-landmark SVG inspector, shared fixture replay (`SYNTHETIC` labeled), event log, and Clear Local Data.
-- **CI, Deployment & Governance:** `.github/workflows/ci.yml`, `.github/workflows/deploy-pages.yml`, `web/vercel.json`, `CONTRIBUTING.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, Playwright E2E suite, and 6 real rendered Chromium screenshots in `docs/screenshots/`.
+### Redesigned — FloraVision Web (`web/`)
+- **Simplified Camera-First Architecture:** Replaced the dashboard sidebar with **3 primary experiences** — **Magic** (full-bleed camera + 7 live effects + Clean/Tracking toggle), **Create** (full-size Air Canvas), and **Explore** (full-viewport sculpted 3D Living Garden) — plus discreet **Advanced** tools (**Gesture Rules**, **Custom Poses**, **Inspector**). Removed all `P0`/`P1` internal labels from user UI and deleted unused `CharacterPlayground.tsx`.
+- **Authoritative Camera Lifecycle:** Added 8-state `cameraState.ts` (`inactive`, `requesting_permission`, `loading_model`, `starting`, `active`, `stopping`, `permission_denied`, `error`), monotonic `sessionToken` race guard in `BrowserHandEngine`, single-shot inference error cleanup, and persistent off-flow `<video>` stream element mirrored cleanly to `MagicStage` and `WebAirCanvas` across tab switches.
+- **Browser Floral Crown:** Staged `blaze_face_short_range.tflite` locally (230 KB) and added lazy optional `FaceDetector` inside `BrowserHandEngine` (activated only when Magic → Floral Crown is selected).
+- **Cinematic 7-World Landing Page:** Rebuilt hero in midnight forest with direct crisp serif typography (instant frame-0 readability), translucent frosted header legible on both dark and light sections, illustrated SVG portraits for **Bloom**, **Sprout**, **Lumi**, and **Nimbus**, and curved SVG section dividers.
+- **3D Visual & Geometry Upgrades:** Added `botanicalShapes.ts` (`LatheGeometry` bodies, thin `ShapeGeometry` teardrop petals, scalloped butterfly wings, undulating pond-basin terrain), carved warm lantern, swaying instanced grass tufts, glowing fireflies, and fixed `'XYZ'` Euler petal twisting across `AwakeningBloom`, `GardenFlowerMesh`, and Bloom's skirt/crown. Fixed explicit `<Canvas>` height in `GestureGarden`.
+- **Create Mode (Air Canvas):** Full-size stage with optional live camera backdrop, Mouse/Gesture toggle, consistent arc-length floral brush spacing, inline Clear confirmation, visible cursor ring, and single-row desktop floating brush dock.
+- **Onboarding & Help:** Native `<dialog>` 5-step skippable Quick Start (persisted locally) and always-accessible Gesture Guide (`?`).
+- **Rigorous Custom Pose Trainer & Honest Inspector:** Enforced `≥ 10` varied examples, live vs synthetic tracking, competing/negative pose testing, temporal 65/35 split with 1-sample gap, static-only disclaimer, and `N/A` for inactive runtime metrics.
+- **Mobile & Responsive Fix:** Unified `MagicStage` top pills into a wrapping flex container so `390×844` has zero overlap or horizontal overflow.
+- **Verification & Captures:** Expanded Vitest to `15/15` tests (added `cameraState.test.ts`), expanded Playwright to `3/3` E2E tests (including mocked `NotAllowedError` and mobile `390×844`), archived v3 screenshots in `docs/screenshots/before/`, and captured 16 verified v4 screenshots in `docs/screenshots/`.
 
 ### Preserved
-- Existing Python desktop edition (`FloraVision Studio v0.2.0`) preserved untouched on `master` (`db967d0`) with all 154 baseline tests plus 1 new shared-fixture contract test (**155 passing**).
+- Existing Python desktop edition (`FloraVision Studio v0.2.0`) preserved untouched on `master` (`db967d0`) — **155/155 tests passing**, `pip check` clean.
+
+## v3.0.0 — Beyond Touch (2026-12-25)
+- Introduced `shared/` JSON specifications & fixtures, `web/` React/R3F/GSAP/MediaPipe edition, GitHub Actions CI & Pages workflows, Vercel config, governance docs, and initial E2E suite.
 
 ## v0.2.0 — Desktop Integration & Optimization (2026-12-25)
 - Integrated all 8 PySide6 desktop modes, `FeatureController`, `HandIdentityTracker`, hardened `FaceDetector` + tilt-aligned crown, delta-time Flower Magic particles, safe `VirtualMouse` (`FAILSAFE=True`, Dry-Run, countdown, global stop), thread-safe dirty-ROI `AirCanvas`, ROI glow optimization (17.9× speedup), original SVG/ICO assets, and Windows launch scripts.

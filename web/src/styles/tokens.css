@@ -1,45 +1,46 @@
 :root {
-  /* Botanical AI Palette — Ivory, Cream, Botanical Green, Lavender, Violet, Gold, Coral */
-  --fv-ivory: #fcfbf7;
-  --fv-cream: #f4efe3;
-  --fv-cream-deep: #e8e0cf;
-  --fv-paper: #ffffff;
-  --fv-ink: #17231e;
-  --fv-ink-soft: #43534b;
-  --fv-ink-muted: #66756e;
-
-  --fv-botanical: #1e5d46;
-  --fv-botanical-dark: #144332;
-  --fv-sage: #76a88d;
+  /* FloraVision 4.0 Botanical Fantasy Palette — Coordinated Dark & Light System */
+  --fv-midnight: #071410;
+  --fv-forest: #0e241d;
+  --fv-botanical: #1c543f;
+  --fv-botanical-light: #2b7358;
+  --fv-sage: #7bb093;
   --fv-sage-soft: #e3f0e9;
 
-  --fv-lavender: #a78bfa;
+  --fv-ivory: #faf6ed;
+  --fv-cream: #f1eadb;
+  --fv-paper: #ffffff;
+  --fv-ink: #16231d;
+  --fv-ink-soft: #43554c;
+  --fv-ink-muted: #66786f;
+
+  --fv-lavender: #b79eff;
   --fv-lavender-soft: #efeafd;
-  --fv-violet: #5b21b6;
-  --fv-violet-dark: #421687;
+  --fv-violet: #6234b8;
+  --fv-violet-deep: #3d1d75;
 
-  --fv-gold: #c9922c;
-  --fv-gold-bright: #e6b85c;
-  --fv-gold-soft: #fbf3de;
+  --fv-gold: #e5b963;
+  --fv-gold-deep: #b88424;
+  --fv-gold-soft: #fcf2db;
 
-  --fv-coral: #e06d5b;
-  --fv-coral-soft: #fdece9;
+  --fv-rose: #d98982;
+  --fv-rose-soft: #f9e8e6;
 
-  --fv-border: rgba(23, 35, 30, 0.12);
-  --fv-border-strong: rgba(23, 35, 30, 0.22);
+  --fv-border: rgba(22, 35, 29, 0.12);
+  --fv-border-strong: rgba(22, 35, 29, 0.24);
+  --fv-border-light: rgba(250, 246, 237, 0.16);
 
   /* Typography */
   --fv-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --fv-font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --fv-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* Spacing & Shape */
   --fv-radius-sm: 10px;
   --fv-radius-md: 16px;
   --fv-radius-lg: 24px;
   --fv-radius-pill: 999px;
-  --fv-shadow-soft: 0 10px 30px rgba(23, 35, 30, 0.08);
-  --fv-shadow-float: 0 18px 50px rgba(23, 35, 30, 0.14);
+  --fv-shadow-soft: 0 12px 32px rgba(7, 20, 16, 0.08);
+  --fv-shadow-dark: 0 20px 55px rgba(0, 0, 0, 0.35);
 }
 
 *,
@@ -50,7 +51,7 @@
 
 html {
   scroll-behavior: smooth;
-  background-color: var(--fv-ivory);
+  background: var(--fv-midnight);
   color: var(--fv-ink);
   font-family: var(--fv-font-sans);
   line-height: 1.55;
@@ -66,9 +67,8 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--fv-ivory);
-  color: var(--fv-ink);
   overflow-x: hidden;
+  background: var(--fv-midnight);
 }
 
 h1,
@@ -77,7 +77,7 @@ h3,
 .font-display {
   font-family: var(--fv-font-display);
   letter-spacing: -0.025em;
-  line-height: 1.1;
+  line-height: 1.08;
   margin: 0;
 }
 
@@ -94,11 +94,10 @@ textarea {
 }
 
 :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--fv-violet);
+  outline: 3px solid var(--fv-lavender);
   outline-offset: 3px;
 }
 
-/* Visually hidden helper for screen readers & skip links */
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -116,28 +115,29 @@ textarea {
   top: 12px;
   left: 12px;
   z-index: 9999;
-  background: var(--fv-botanical);
-  color: #fff;
+  background: var(--fv-gold);
+  color: var(--fv-midnight);
   padding: 10px 16px;
   border-radius: var(--fv-radius-pill);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Reusable editorial buttons */
+/* Tactile Buttons */
 .fv-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-block-size: 40px;
-  padding: 9px 18px;
+  padding: 8px 18px;
   border-radius: var(--fv-radius-pill);
   border: 1px solid transparent;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
@@ -147,87 +147,111 @@ textarea {
   }
 }
 
+.fv-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .fv-btn-primary {
   background: var(--fv-botanical);
   color: #fff;
 }
+.fv-btn-primary:hover:not(:disabled) {
+  background: var(--fv-botanical-light);
+}
 
-.fv-btn-primary:hover {
-  background: var(--fv-botanical-dark);
+.fv-btn-gold {
+  background: var(--fv-gold);
+  color: var(--fv-midnight);
+}
+.fv-btn-gold:hover:not(:disabled) {
+  background: #f0ca7d;
 }
 
 .fv-btn-violet {
   background: var(--fv-violet);
   color: #fff;
 }
-
-.fv-btn-violet:hover {
-  background: var(--fv-violet-dark);
+.fv-btn-violet:hover:not(:disabled) {
+  background: var(--fv-violet-deep);
 }
 
 .fv-btn-outline {
-  background: rgba(252, 251, 247, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--fv-ink);
   border-color: var(--fv-border-strong);
 }
-
-.fv-btn-outline:hover {
+.fv-btn-outline:hover:not(:disabled) {
   border-color: var(--fv-violet);
   color: var(--fv-violet);
   background: var(--fv-lavender-soft);
+}
+
+.fv-btn-outline-light {
+  background: rgba(14, 36, 29, 0.45);
+  color: var(--fv-ivory);
+  border-color: rgba(250, 246, 237, 0.34);
+}
+.fv-btn-outline-light:hover:not(:disabled) {
+  background: rgba(250, 246, 237, 0.14);
+  border-color: var(--fv-gold);
 }
 
 .fv-btn-ghost {
   background: transparent;
   color: var(--fv-ink-soft);
 }
-
-.fv-btn-ghost:hover {
-  background: rgba(23, 35, 30, 0.06);
+.fv-btn-ghost:hover:not(:disabled) {
+  background: rgba(22, 35, 29, 0.06);
   color: var(--fv-ink);
 }
 
+.fv-btn-ghost-light {
+  background: transparent;
+  color: rgba(250, 246, 237, 0.85);
+}
+.fv-btn-ghost-light:hover:not(:disabled) {
+  background: rgba(250, 246, 237, 0.12);
+  color: #fff;
+}
+
 .fv-btn-danger {
-  background: var(--fv-coral-soft);
-  color: #9e2f20;
-  border-color: rgba(224, 109, 91, 0.45);
+  background: var(--fv-rose-soft);
+  color: #8b2e26;
+  border-color: rgba(217, 137, 130, 0.55);
+}
+.fv-btn-danger:hover:not(:disabled) {
+  background: #f5d4d0;
 }
 
-.fv-btn-danger:hover {
-  background: #fad7d1;
-}
-
-.fv-btn:disabled {
-  opacity: 0.52;
-  cursor: not-allowed;
-}
-
+/* Badges */
 .fv-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px;
+  padding: 5px 12px;
   border-radius: var(--fv-radius-pill);
   font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
   background: var(--fv-sage-soft);
-  color: var(--fv-botanical-dark);
+  color: var(--fv-botanical);
 }
-
+.fv-pill-live {
+  background: #14533c;
+  color: #ecfdf5;
+}
+.fv-pill-busy {
+  background: var(--fv-gold-soft);
+  color: #6f4c0c;
+}
+.fv-pill-error {
+  background: var(--fv-rose-soft);
+  color: #8b2e26;
+}
 .fv-pill-violet {
   background: var(--fv-lavender-soft);
   color: var(--fv-violet);
-}
-
-.fv-pill-gold {
-  background: var(--fv-gold-soft);
-  color: #7c5610;
-}
-
-.fv-pill-coral {
-  background: var(--fv-coral-soft);
-  color: #9e2f20;
 }
 
 .fv-mono {
@@ -241,74 +265,114 @@ textarea {
   box-shadow: var(--fv-shadow-soft);
 }
 
-/* Reduced motion opt-in decorative drift */
-@media (prefers-reduced-motion: no-preference) {
-  .fv-float-slow {
-    animation: fvFloat 6s ease-in-out infinite;
-  }
-}
-
-.fv-motion-paused .fv-float-slow {
-  animation-play-state: paused !important;
-}
-
-@keyframes fvFloat {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-/* Studio layout */
-.fv-studio-shell {
-  display: grid;
-  grid-template-rows: auto 1fr;
+/* Experience Shell (Dark stage for Magic, Ivory for Create/Explore/Advanced) */
+.fv-app-shell {
   min-height: 100vh;
-  background: var(--fv-ivory);
+  display: flex;
+  flex-direction: column;
 }
 
-.fv-studio-body {
-  display: grid;
-  grid-template-columns: 268px 1fr;
-  min-height: 0;
+.fv-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(14px, 3vw, 28px);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  flex-wrap: wrap;
 }
 
-@media (max-width: 960px) {
-  .fv-studio-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
+.fv-studio-header-dark {
+  background: rgba(7, 20, 16, 0.92);
+  color: var(--fv-ivory);
+  border-bottom: 1px solid var(--fv-border-light);
+}
+
+.fv-studio-header-light {
+  background: rgba(250, 246, 237, 0.94);
+  color: var(--fv-ink);
+  border-bottom: 1px solid var(--fv-border);
+}
+
+.fv-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--fv-radius-pill);
+}
+
+.fv-mode-tabs-dark {
+  background: rgba(250, 246, 237, 0.08);
+  border: 1px solid var(--fv-border-light);
+}
+
+.fv-mode-tabs-light {
+  background: var(--fv-cream);
+  border: 1px solid var(--fv-border);
 }
 
 .fv-canvas-draw-surface {
   touch-action: none;
 }
 
-/* Landing layout helpers */
-.fv-section {
+/* Landing section rhythm */
+.fv-land-section {
   position: relative;
   min-height: 92vh;
-  padding: clamp(56px, 8vw, 112px) clamp(20px, 5vw, 72px);
+  padding: clamp(72px, 9vw, 120px) clamp(20px, 5vw, 72px);
   display: flex;
   align-items: center;
-  z-index: 2;
+  overflow: hidden;
 }
 
-.fv-section-inner {
+.fv-land-inner {
   width: 100%;
-  max-width: 1240px;
+  max-width: 1220px;
   margin: 0 auto;
+  position: relative;
+  z-index: 2;
 }
 
 .fv-kicker {
   font-size: 0.78rem;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--fv-botanical);
-  margin-bottom: 12px;
+  text-transform: uppercase;
   display: inline-block;
+  margin-bottom: 14px;
+}
+
+/* Decorative subtle pulse dot for Live Camera badge */
+@media (prefers-reduced-motion: no-preference) {
+  .fv-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    animation: fvPulse 1.8s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fv-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+  }
+}
+
+@keyframes fvPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
 }

@@ -1,4 +1,4 @@
-# FloraVision AI 3.0 — Demo & Manual Acceptance Guide
+# FloraVision AI 4.0 — Demo & Manual Acceptance Guide
 
 ## Part 1 — FloraVision Web Demo (`web/`)
 
@@ -9,20 +9,24 @@ npm run dev
 ```
 
 ### Camera-Free Demo Flow (No Webcam Required)
-1. **Landing Page:** Verify **The world is at your fingertips.**, moving 3D hero bloom + **Bloom**, **Sprout**, **Lumi**, Pause/Play motion toggle, scroll to **Companions** and test pose buttons (`Wave`, `Jump`, `Dance`, `Celebrate`, `Sleep`), test **Section 4** deterministic gesture preview buttons.
-2. **Gesture Garden:** Click **Enter Studio** → press **`1`** (Plant Seed), click a flower to drag it, press **`2`** (Grow), **`3`** (Butterflies), **`4`** (Celebrate), **`+`/`-`** (Scale), **`0`** (Pause), and **Play Sample Gestures**.
-3. **Companions Playground:** Switch between **Bloom**, **Sprout**, **Lumi**, **Nimbus**, click the floor ring to guide them, click the companion directly to pick up & drop.
-4. **Gesture Composer:** Create a custom rule, test conflict warning when duplicating a gesture, export JSON, test invalid JSON rejection, reload page to confirm IndexedDB persistence.
-5. **Web Air Canvas:** Try `Classic`, `Neon`, `Floral`, `Particle`, and `Rainbow` brushes, test **Eraser**, **Undo/Redo**, and **PNG** export.
-6. **Gesture Trainer *(P1)*:** Capture 5+ samples (synthetic or live), train nearest-centroid profile, inspect hold-out evaluation count & accuracy, test prediction.
-7. **Developer Lab:** Replay shared JSON fixtures (`SYNTHETIC` labeled), confirm **21-Landmark Inspector** renders dots, confirm unavailable live metrics read **N/A**, test **Clear Local Data**.
+1. **Landing Page:** Verify `"Turn your hands into magic."` renders immediately crisp beside the luminous golden-centered violet lotus, waving **Bloom**, embedded cobblestone path, glowing lantern, butterflies, fireflies, and thin drifting petals. Test **Pause/Play** motion toggle, scroll through all 7 color worlds (inspect the frosted header staying legible over ivory sections and the SVG companion portraits in Section 2), and click **Enter the World**.
+2. **Quick Start Onboarding:** Confirm the 5-step modal opens cleanly on first visit; step through or click **Skip**. Reload later to verify persistence.
+3. **Magic Mode:** Move your pointer across the dark full-bleed stage to preview **Flowers**, **Butterflies**, **Stars**, **Companions** (try **Bloom / Sprout / Lumi / Nimbus**), **Floral Crown**, **Hand Skeleton**, and **Finger Counter**. Toggle **Clean View / Tracking On**.
+4. **Gesture Guide (`?`):** Open from the header button, confirm all 6 gestures are clearly explained, and close with `Escape` or `×`.
+5. **Create Mode (Air Canvas):** Draw a sweeping curve with the **Floral** brush (verify smooth even spacing), test **Classic / Neon / Particle / Rainbow**, **Eraser**, **Undo / Redo**, **Clear → Cancel / Confirm Clear**, and **Export PNG**.
+6. **Explore Mode (Living Garden):** Verify the full-viewport 3D diorama with layered blossom trees, lily pond, lantern, fireflies, and grass tufts. Switch companions (**Bloom / Sprout / Lumi / Nimbus**), click **Plant** (`1`), click a flower to select/drag, click **Grow** (`2`), **Butterflies** (`3`), **Celebrate** (`4`), **Demo**, **Pause** (`0`), **Quality: High/Balanced**, and **Reset**.
+7. **Advanced Tools:**
+   - **Gesture Rules:** Add a `WHEN → DO` rule, test **Try it**, expand **Advanced table, cooldowns & JSON import/export**, test invalid JSON rejection, export JSON.
+   - **Custom Poses:** Verify the Train button stays disabled until **≥ 10** positive examples are captured. Add 10 synthetic positives + 3 synthetic competing poses, train, and confirm the honest `SYNTHETIC` disclaimer and hold-out split readout.
+   - **Inspector:** Confirm inactive live metrics show **`N/A`**, replay shared fixture `right_fist`, confirm the 21-landmark skeleton SVG renders, and test **Clear Local Data**.
 
 ### Live Webcam Check (Manual Hardware Required)
-- Click **Enable Live Camera** inside Studio.
-- Verify browser asks permission only on click (never on initial page load).
-- Verify mirrored webcam preview appears in the bottom-left sidebar, **Developer Lab** switches to `Live Camera` with real latency/FPS/track IDs.
-- Test **Open Palm**, **One Finger**, **Peace Sign**, **Thumbs Up**, **Pinch**, and **Two-hand expansion**.
-- Click **Stop Camera** or return **Home** and confirm webcam LED turns off.
+- Click **Enable Camera** inside Magic (or the header on Create/Explore).
+- Confirm browser requests permission **only on click**, never on initial landing page load.
+- Deny once to confirm badge reads **`Camera blocked — Demo Mode`** and button reads **`Retry Camera`**.
+- Allow camera and verify live mirrored feed, **Clean View / Tracking On** skeleton toggle, and seamless tab switching **Magic → Create (Show/Hide Cam) → Explore → Magic** without interrupting the stream.
+- Select **Floral Crown** in Magic and confirm lazy BlazeFace detection anchors the crown smoothly above your forehead with tilt alignment.
+- Click **Stop Camera** or return to the landing page and verify the webcam LED turns off cleanly.
 
 ---
 

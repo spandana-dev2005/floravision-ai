@@ -1,18 +1,28 @@
 import {
-  computePalmCenter,
+  classifyGestureFromStates,
   countRaisedFingers,
   getFingerStates,
-  classifyGestureFromStates,
   type Handedness,
   type LandmarkPoint,
   type StaticGesture,
   type TrackedHand,
 } from '../gestures/types';
 import { HandIdentityTracker } from './handIdentity';
+import type { CameraLifecycleState } from './cameraState';
+
+export interface FaceDetectionBox {
+  xMin: number;
+  yMin: number;
+  width: number;
+  height: number;
+  tiltDegrees: number;
+  score: number;
+}
 
 export interface VisionFrameSnapshot {
   source: 'live' | 'synthetic' | 'none';
   hands: TrackedHand[];
+  faces: FaceDetectionBox[];
   totalFingers: number;
   primaryGesture: StaticGesture;
   inferenceLatencyMs: number | null;
@@ -25,17 +35,18 @@ export interface VisionFrameSnapshot {
 
 export interface BrowserHandEngineOptions {
   onSnapshot: (snapshot: VisionFrameSnapshot) => void;
-  onStatus: (status: string, isError?: boolean) => void;
+  onStateChange: (state: CameraLifecycleState, detail?: string) => void;
+  onStreamChange?: (stream: MediaStream | null) => void;
   targetInferenceFps?: number;
   maxHands?: number;
   basePath?: string;
 }
 
 /**
- * Real MediaPipe Tasks Vision Web SDK engine (lazy-loaded on demand).
- * Runs a throttled, bounded latest-frame inference loop on the main thread
- * (explicitly decoupled from Three.js render FPS to avoid frame queues).
- * All video frames remain strictly on-device in browser memory.
+ * Authoritative single-stream MediaPipe Tasks Vision engine (lazy-loaded).
+ * Guards against rapid start/stop races via a monotonic session token so
+ * duplicate streams or inference loops can never exist.
+ * Supports HandLandmarker + optional FaceDetector (for Floral Crown in Magic mode).
  */
 export class BrowserHandEngine {
   private landmarker: {
@@ -45,10 +56,24 @@ export class BrowserHandEngine {
     };
     close: () => void;
   } | null = null;
+  private faceDetector: {
+    detectForVideo: (video: HTMLVideoElement, timestampMs: number) => {
+      detections?: Array<{
+        boundingBox?: { originX: number; originY: number; width: number; height: number };
+        keypoints?: Array<{ x: number; y: number }>;
+        categories?: Array<{ score?: number }>;
+      }>;
+    };
+    close: () => void;
+  } | null = null;
+
+  private faceDetectEnabled = false;
+  private faceInitAttempted = false;
   private stream: MediaStream | null = null;
   private videoEl: HTMLVideoElement | null = null;
   private rafId: number | null = null;
   private running = false;
+  private sessionToken = 0;
   private lastTimestampMs = 0;
   private lastVideoTime = -1;
   private lastInferAtMs = 0;
@@ -65,19 +90,31 @@ export class BrowserHandEngine {
     return this.running;
   }
 
-  async initModel(): Promise<boolean> {
+  getStream(): MediaStream | null {
+    return this.stream;
+  }
+
+  setFaceDetectionEnabled(enabled: boolean): void {
+    this.faceDetectEnabled = enabled;
+    if (enabled && this.running && !this.faceDetector && !this.faceInitAttempted) {
+      void this.initFaceModel(this.sessionToken);
+    }
+  }
+
+  private async initHandModel(token: number): Promise<boolean> {
     if (this.landmarker) return true;
-    this.opts.onStatus('Loading MediaPipe HandLandmarker (local WASM)…');
+    this.opts.onStateChange('loading_model', 'Loading local hand tracking model…');
     try {
       const vision = await import('@mediapipe/tasks-vision');
-      const base = this.opts.basePath ?? './';
-      const wasmRoot = `${base.replace(/\/?$/, '/')}wasm`;
-      const modelAssetPath = `${base.replace(/\/?$/, '/')}models/hand_landmarker.task`;
+      if (token !== this.sessionToken) return false;
 
-      const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
-      const createWithDelegate = async (delegate: 'GPU' | 'CPU') =>
+      const base = (this.opts.basePath ?? './').replace(/\/?$/, '/');
+      const fileset = await vision.FilesetResolver.forVisionTasks(`${base}wasm`);
+      if (token !== this.sessionToken) return false;
+
+      const create = async (delegate: 'GPU' | 'CPU') =>
         vision.HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath, delegate },
+          baseOptions: { modelAssetPath: `${base}models/hand_landmarker.task`, delegate },
           runningMode: 'VIDEO',
           numHands: this.opts.maxHands ?? 2,
           minHandDetectionConfidence: 0.5,
@@ -85,63 +122,126 @@ export class BrowserHandEngine {
         });
 
       try {
-        this.landmarker = await createWithDelegate('GPU');
+        this.landmarker = await create('GPU');
         this.activeDelegate = 'GPU';
       } catch {
-        this.landmarker = await createWithDelegate('CPU');
+        this.landmarker = await create('CPU');
         this.activeDelegate = 'CPU';
       }
-      this.opts.onStatus(`HandLandmarker ready (${this.activeDelegate} delegate).`);
-      return true;
+      return token === this.sessionToken;
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.activeDelegate = 'N/A';
-      this.opts.onStatus(`Model load failed: ${message}. Demo Mode remains available.`, true);
+      if (token === this.sessionToken) {
+        this.activeDelegate = 'N/A';
+        this.opts.onStateChange('error', (err as Error).message || 'Could not load hand model.');
+      }
       return false;
     }
   }
 
+  private async initFaceModel(token: number): Promise<void> {
+    if (this.faceDetector || this.faceInitAttempted) return;
+    this.faceInitAttempted = true;
+    try {
+      const vision = await import('@mediapipe/tasks-vision');
+      if (token !== this.sessionToken) return;
+      const base = (this.opts.basePath ?? './').replace(/\/?$/, '/');
+      const fileset = await vision.FilesetResolver.forVisionTasks(`${base}wasm`);
+      if (token !== this.sessionToken) return;
+      const detector = await vision.FaceDetector.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: `${base}models/blaze_face_short_range.tflite`, delegate: 'CPU' },
+        runningMode: 'VIDEO',
+        minDetectionConfidence: 0.5,
+      });
+      if (token !== this.sessionToken) {
+        detector.close();
+        return;
+      }
+      this.faceDetector = detector;
+    } catch {
+      // Face detector optional fallback; keep hand tracking unaffected
+      this.faceDetector = null;
+    }
+  }
+
   async startCamera(videoElement: HTMLVideoElement): Promise<boolean> {
+    // Prevent duplicate streams by cancelling any prior session
+    const token = ++this.sessionToken;
+    this.releaseStreamOnly();
+
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.opts.onStatus('Webcam API unavailable in this browser context (requires HTTPS or localhost).', true);
+      this.opts.onStateChange('error', 'Webcam API unavailable (requires HTTPS or localhost).');
       return false;
     }
 
-    const modelOk = await this.initModel();
-    if (!modelOk) return false;
-
+    this.opts.onStateChange('requesting_permission', 'Waiting for camera permission…');
+    let stream: MediaStream;
     try {
-      this.opts.onStatus('Requesting webcam permission (local only)…');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
-      this.stream = stream;
+    } catch (err) {
+      if (token !== this.sessionToken) return false;
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        this.opts.onStateChange('permission_denied', 'Camera permission denied. Continuing in Demo Mode.');
+      } else {
+        this.opts.onStateChange('error', (err as Error).message || 'Could not access webcam.');
+      }
+      return false;
+    }
+
+    if (token !== this.sessionToken) {
+      for (const t of stream.getTracks()) t.stop();
+      return false;
+    }
+
+    this.stream = stream;
+    const okModel = await this.initHandModel(token);
+    if (!okModel || token !== this.sessionToken) {
+      this.releaseStreamOnly();
+      return false;
+    }
+
+    this.opts.onStateChange('starting', 'Connecting video stream…');
+    try {
       this.videoEl = videoElement;
       videoElement.srcObject = stream;
       videoElement.playsInline = true;
       videoElement.muted = true;
       await videoElement.play();
-
-      this.running = true;
-      this.lastVideoTime = -1;
-      this.lastTimestampMs = 0;
-      this.droppedFrames = 0;
-      this.identityTracker.reset();
-      this.opts.onStatus(`Live camera active (${this.activeDelegate}). Frames stay on your device.`);
-      this.scheduleLoop();
-      return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.opts.onStatus(`Camera permission denied or unavailable: ${msg}. Continuing in Demo Mode.`, true);
-      this.stopCamera();
+      if (token === this.sessionToken) {
+        this.releaseStreamOnly();
+        this.opts.onStateChange('error', (err as Error).message || 'Could not start video playback.');
+      }
       return false;
     }
+
+    if (token !== this.sessionToken) {
+      this.releaseStreamOnly();
+      return false;
+    }
+
+    this.running = true;
+    this.lastVideoTime = -1;
+    this.lastTimestampMs = 0;
+    this.droppedFrames = 0;
+    this.identityTracker.reset();
+    this.opts.onStreamChange?.(stream);
+    this.opts.onStateChange('active');
+
+    if (this.faceDetectEnabled && !this.faceDetector) {
+      void this.initFaceModel(token);
+    }
+
+    this.scheduleLoop(token);
+    return true;
   }
 
-  private scheduleLoop(): void {
+  private scheduleLoop(token: number): void {
     const tick = (nowMs: number) => {
-      if (!this.running || !this.videoEl || !this.landmarker) return;
+      if (!this.running || token !== this.sessionToken || !this.videoEl || !this.landmarker) return;
 
       const elapsed = nowMs - this.lastInferAtMs;
       if (elapsed < this.targetIntervalMs) {
@@ -158,22 +258,17 @@ export class BrowserHandEngine {
 
         const ts = Math.max(this.lastTimestampMs + 1, Math.round(nowMs));
         this.lastTimestampMs = ts;
+        const vw = Math.max(1, this.videoEl.videoWidth);
+        const vh = Math.max(1, this.videoEl.videoHeight);
 
         const t0 = performance.now();
         try {
           const result = this.landmarker.detectForVideo(this.videoEl, ts);
-          const latencyMs = performance.now() - t0;
-
           const rawHands = (result.landmarks ?? []).map((lms, idx) => {
             const cat = result.handednesses?.[idx]?.[0];
-            // Mirror X for natural selfie interaction
             const mirrored = lms.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z }));
             const label = (cat?.categoryName ?? cat?.displayName ?? 'Unknown') as Handedness;
-            return {
-              handedness: label,
-              confidence: cat?.score ?? 1,
-              landmarks: mirrored,
-            };
+            return { handedness: label, confidence: cat?.score ?? 1, landmarks: mirrored };
           });
 
           const hands = this.identityTracker.assign(rawHands);
@@ -182,25 +277,56 @@ export class BrowserHandEngine {
           for (const h of hands) {
             const states = getFingerStates(h.landmarks, h.handedness);
             totalFingers += countRaisedFingers(states);
-            if (primaryGesture === 'Unknown') {
-              primaryGesture = classifyGestureFromStates(states);
-            }
+            if (primaryGesture === 'Unknown') primaryGesture = classifyGestureFromStates(states);
           }
 
+          let faces: FaceDetectionBox[] = [];
+          if (this.faceDetectEnabled && this.faceDetector) {
+            const fRes = this.faceDetector.detectForVideo(this.videoEl, ts);
+            faces = (fRes.detections ?? [])
+              .filter((d) => d.boundingBox)
+              .map((d) => {
+                const b = d.boundingBox!;
+                const xMin = 1 - (b.originX + b.width) / vw; // mirrored X
+                const yMin = b.originY / vh;
+                let tiltDegrees = 0;
+                if (d.keypoints && d.keypoints.length >= 2) {
+                  const p0 = { x: 1 - d.keypoints[0].x, y: d.keypoints[0].y };
+                  const p1 = { x: 1 - d.keypoints[1].x, y: d.keypoints[1].y };
+                  const [le, re] = p0.x <= p1.x ? [p0, p1] : [p1, p0];
+                  tiltDegrees = Math.max(-35, Math.min(35, (Math.atan2(re.y - le.y, re.x - le.x) * 180) / Math.PI));
+                }
+                return {
+                  xMin,
+                  yMin,
+                  width: b.width / vw,
+                  height: b.height / vh,
+                  tiltDegrees,
+                  score: d.categories?.[0]?.score ?? 1,
+                };
+              });
+          }
+
+          const latencyMs = performance.now() - t0;
           this.opts.onSnapshot({
             source: 'live',
             hands,
+            faces,
             totalFingers,
             primaryGesture,
             inferenceLatencyMs: latencyMs,
             activeDelegate: this.activeDelegate,
-            activeModel: 'hand_landmarker.task (float16)',
-            cameraResolution: `${this.videoEl.videoWidth}×${this.videoEl.videoHeight}`,
+            activeModel: this.faceDetectEnabled && this.faceDetector
+              ? 'hand_landmarker.task + blaze_face'
+              : 'hand_landmarker.task (float16)',
+            cameraResolution: `${vw}×${vh}`,
             droppedFrames: this.droppedFrames,
             timestampMs: ts,
           });
         } catch (err) {
-          this.opts.onStatus(`Inference error: ${(err as Error).message}`, true);
+          this.releaseStreamOnly();
+          this.opts.onStateChange('error', (err as Error).message || 'Vision inference failed.');
+          return;
         }
       }
 
@@ -210,7 +336,7 @@ export class BrowserHandEngine {
     this.rafId = requestAnimationFrame(tick);
   }
 
-  stopCamera(): void {
+  private releaseStreamOnly(): void {
     this.running = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -224,10 +350,20 @@ export class BrowserHandEngine {
       this.videoEl.srcObject = null;
       this.videoEl = null;
     }
+    this.opts.onStreamChange?.(null);
     this.identityTracker.reset();
+  }
+
+  stopCamera(): void {
+    this.sessionToken += 1;
+    if (this.running || this.stream) {
+      this.opts.onStateChange('stopping');
+    }
+    this.releaseStreamOnly();
     this.opts.onSnapshot({
       source: 'none',
       hands: [],
+      faces: [],
       totalFingers: 0,
       primaryGesture: 'Unknown',
       inferenceLatencyMs: null,
@@ -237,20 +373,24 @@ export class BrowserHandEngine {
       droppedFrames: this.droppedFrames,
       timestampMs: performance.now(),
     });
+    this.opts.onStateChange('inactive');
   }
 
   dispose(): void {
-    this.stopCamera();
-    if (this.landmarker) {
-      try {
-        this.landmarker.close();
-      } catch {
-        // ignore close errors
-      }
-      this.landmarker = null;
+    this.sessionToken += 1;
+    this.releaseStreamOnly();
+    try {
+      this.landmarker?.close();
+    } catch {
+      // ignore
     }
+    try {
+      this.faceDetector?.close();
+    } catch {
+      // ignore
+    }
+    this.landmarker = null;
+    this.faceDetector = null;
     this.activeDelegate = 'N/A';
   }
 }
-
-export { computePalmCenter };

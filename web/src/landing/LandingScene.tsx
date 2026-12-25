@@ -6,6 +6,7 @@ import { createInitialMotion, type CharacterAnimState } from '../characters/stat
 import {
   AwakeningBloom,
   ButterflySwarm,
+  FireflyDots,
   FloatingPetals,
   GardenFlowerMesh,
   GardenIsland,
@@ -21,77 +22,57 @@ interface LandingSceneProps {
   previewCompanionState: CharacterAnimState;
 }
 
-const LANDING_FLOWERS: GardenFlower[] = [
-  { id: 'lf-1', species: 'lotus', x: -1.65, z: 0.5, scale: 0.9, bloomProgress: 1, hue: '#a78bfa', createdAtMs: 0 },
-  { id: 'lf-2', species: 'tulip', x: 1.7, z: -0.4, scale: 0.88, bloomProgress: 0.95, hue: '#ea8272', createdAtMs: 0 },
-  { id: 'lf-3', species: 'blossom', x: 0.9, z: 1.4, scale: 0.78, bloomProgress: 0.92, hue: '#f2b5d4', createdAtMs: 0 },
-  { id: 'lf-4', species: 'fern', x: -1.05, z: -1.3, scale: 0.95, bloomProgress: 1, hue: '#76a88d', createdAtMs: 0 },
+const HERO_FLOWERS: GardenFlower[] = [
+  { id: 'hf-1', species: 'lotus', x: -1.65, z: 1.05, scale: 0.92, bloomProgress: 1, hue: '#b79eff', createdAtMs: 0 },
+  { id: 'hf-2', species: 'tulip', x: 2.25, z: -0.25, scale: 0.95, bloomProgress: 0.95, hue: '#d98982', createdAtMs: 0 },
+  { id: 'hf-3', species: 'blossom', x: 0.25, z: 1.65, scale: 0.82, bloomProgress: 0.92, hue: '#f2c4d4', createdAtMs: 0 },
+  { id: 'hf-4', species: 'fern', x: -1.15, z: -1.35, scale: 1.02, bloomProgress: 1, hue: '#5e9b79', createdAtMs: 0 },
 ];
 
-function CameraChoreographer({
-  scrollProgressRef,
+function HeroCameraRig({
   pointerRef,
   paused,
 }: {
-  scrollProgressRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
   paused: boolean;
 }) {
   const { camera } = useThree();
-  const target = useMemo(() => new THREE.Vector3(0, 0.9, 0), []);
-  const desired = useMemo(() => new THREE.Vector3(0, 1.85, 6.2), []);
+  const target = useMemo(() => new THREE.Vector3(-0.35, 1.05, 0), []);
+  const desired = useMemo(() => new THREE.Vector3(0.4, 1.65, 5.4), []);
 
   useFrame((state) => {
-    const p = Math.max(0, Math.min(1, scrollProgressRef.current));
-    const sway = paused ? 0 : Math.sin(state.clock.elapsedTime * 0.25) * 0.18;
-
-    // Cinematic path: Hero close-up -> Garden orbit -> Companion stage -> Overview
-    const angle = p * Math.PI * 1.15 + pointerRef.current.x * 0.22 + sway;
-    const dist = 5.9 + Math.sin(p * Math.PI) * 1.4 - p * 0.8;
-    const height = 1.7 + p * 1.35 + pointerRef.current.y * 0.25;
-
-    desired.set(Math.sin(angle) * dist, height, Math.cos(angle) * dist);
-    camera.position.lerp(desired, 0.06);
-    target.set(0, 0.75 + (1 - p) * 0.3, 0);
+    const sway = paused ? 0 : Math.sin(state.clock.elapsedTime * 0.24) * 0.22;
+    desired.set(0.45 + pointerRef.current.x * 0.4 + sway, 1.7 + pointerRef.current.y * 0.2, 5.35);
+    camera.position.lerp(desired, 0.05);
     camera.lookAt(target);
   });
-
   return null;
 }
 
-function LandingWorld({
-  scrollProgressRef,
-  pointerRef,
-  paused,
-  previewCompanionState,
-}: LandingSceneProps) {
-  const bloomMotionRef = useRef(createInitialMotion(1.1, 0.75));
-  const sproutMotionRef = useRef(createInitialMotion(-1.55, 1.15));
-  const lumiMotionRef = useRef(createInitialMotion(0.3, -1.25));
+function HeroWorld({ scrollProgressRef, pointerRef, paused, previewCompanionState }: LandingSceneProps) {
+  const bloomMotionRef = useRef(createInitialMotion(1.42, 1.32));
   const lookVec = useMemo(() => new THREE.Vector2(0, 0), []);
 
   useFrame(() => {
     bloomMotionRef.current.state = previewCompanionState;
-    sproutMotionRef.current.state = previewCompanionState === 'celebrate' ? 'jump' : 'idle';
-    lumiMotionRef.current.state = previewCompanionState === 'wave' ? 'dance' : 'idle';
+    bloomMotionRef.current.rotationY = -0.38;
     lookVec.set(pointerRef.current.x, pointerRef.current.y);
   });
 
   return (
     <>
-      <color attach="background" args={['#f8f4ec']} />
-      <fog attach="fog" args={['#f8f4ec', 9, 20]} />
-      <ambientLight intensity={0.85} color="#fffbf0" />
-      <directionalLight position={[5, 8, 5]} intensity={1.15} color="#fff2d6" castShadow />
-      <pointLight position={[-4, 3, 2]} intensity={0.85} color="#c4b5fd" />
-      <pointLight position={[3, 2, -3]} intensity={0.55} color="#a7f3d0" />
+      <color attach="background" args={['#091a14']} />
+      <fog attach="fog" args={['#091a14', 6.5, 16]} />
+      <hemisphereLight args={['#e5d8ff', '#163829', 0.85]} />
+      <directionalLight position={[4, 7, 5]} intensity={1.35} color="#fce3a8" castShadow />
+      <pointLight position={[-3.5, 2.5, 2]} intensity={1.4} color="#a78bfa" />
+      <pointLight position={[2.2, 2.2, 1.5]} intensity={1.2} color="#f5cc78" />
 
-      <CameraChoreographer scrollProgressRef={scrollProgressRef} pointerRef={pointerRef} paused={paused} />
-
-      <GardenIsland />
+      <HeroCameraRig pointerRef={pointerRef} paused={paused} />
+      <GardenIsland paused={paused} />
       <AwakeningBloom progressRef={scrollProgressRef} pointerRef={pointerRef} paused={paused} />
 
-      {LANDING_FLOWERS.map((f) => (
+      {HERO_FLOWERS.map((f) => (
         <GardenFlowerMesh key={f.id} flower={f} selected={false} paused={paused} onSelect={() => undefined} />
       ))}
 
@@ -99,47 +80,26 @@ function LandingWorld({
         companionId="bloom"
         motionRef={bloomMotionRef}
         paused={paused}
-        scale={0.86}
-        positionOverride={[1.38, 0.04, 1.32]}
+        scale={0.98}
+        positionOverride={[1.45, 0.08, 1.32]}
         lookAtTarget={lookVec}
       />
-      <CompanionMesh
-        companionId="sprout"
-        motionRef={sproutMotionRef}
-        paused={paused}
-        scale={0.62}
-        positionOverride={[-1.9, 0.04, 1.0]}
-      />
-      <CompanionMesh
-        companionId="lumi"
-        motionRef={lumiMotionRef}
-        paused={paused}
-        scale={0.65}
-        positionOverride={[-0.2, 1.55, -1.35]}
-      />
 
-      <ButterflySwarm count={5} paused={paused} />
-      <FloatingPetals count={64} spread={7.5} paused={paused} />
+      <ButterflySwarm count={6} paused={paused} />
+      <FireflyDots count={18} paused={paused} />
+      <FloatingPetals count={42} spread={7.2} paused={paused} />
     </>
   );
 }
 
 export function LandingScene(props: LandingSceneProps) {
-  const canWebGL = typeof window !== 'undefined' && isWebGLAvailable();
-  if (!canWebGL) {
-    return <BotanicalStaticFallback label="FloraVision botanical 3D illustration fallback" />;
+  if (typeof window === 'undefined' || !isWebGLAvailable()) {
+    return <BotanicalStaticFallback label="Enchanted botanical night scene" />;
   }
-
   return (
     <WebGLErrorBoundary fallback={<BotanicalStaticFallback />}>
-      <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        camera={{ position: [0, 1.85, 6.2], fov: 44 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-        frameloop={props.paused ? 'demand' : 'always'}
-      >
-        <LandingWorld {...props} />
+      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0.4, 1.65, 5.35], fov: 42 }} frameloop={props.paused ? 'demand' : 'always'}>
+        <HeroWorld {...props} />
       </Canvas>
     </WebGLErrorBoundary>
   );

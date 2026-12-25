@@ -20,6 +20,6 @@ FloraVision AI integrates the following open-source libraries and pretrained mod
 - **GSAP & ScrollTrigger** — Standard GreenSock license (no-charge use; review license for commercial resale)
 - **Zustand** — MIT
 - **Lucide React** — ISC
-- **@mediapipe/tasks-vision** (WASM runtime copied locally at build time) — Apache License 2.0 (Google)
+- **@mediapipe/tasks-vision** (WASM runtime copied locally at build time; local models `hand_landmarker.task` & `blaze_face_short_range.tflite`) — Apache License 2.0 (Google)
 - **Vitest & Playwright** — MIT / Apache-2.0
 - **Google Fonts** (`Fraunces`, `Plus Jakarta Sans`, `JetBrains Mono`) — SIL Open Font License 1.1

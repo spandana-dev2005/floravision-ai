@@ -1,27 +1,23 @@
 # FloraVision AI — Development Progress
 
-## Release `v3.0.0 — Beyond Touch` (branch `floravision-3`)
+## Release `v4.0.0 — Experience Redesign & Release Refinement` (branch `floravision-4`)
 
-| Priority | Item | Status | Verification |
+| Area | Item | Status | Verification |
 | :--- | :--- | :--- | :--- |
-| Baseline | Preserve Desktop Studio v0.2.0 (`master` `db967d0`) | Completed | 155/155 Python unittest + `pip check` clean |
-| P0 | Shared JSON schemas, specs & cross-language fixtures (`shared/`) | Completed | Verified by both Python `unittest` & TS `vitest` |
-| P0 | Immersive 8-section Landing Page (GSAP + R3F + Pause/Play + Skip Intro) | Completed | Playwright + rendered screenshot verified |
-| P0 | Original animated companion **Bloom** (+ 3 companions) | Completed | FSM unit tests + rendered screenshots |
-| P0 | Real browser hand-tracking engine (`@mediapipe/tasks-vision`, lazy, GPU→CPU) | Completed | Typecheck/build/bundle verified; live webcam check pending |
-| P0 | Typed `GestureEventEngine` + `HandIdentityTracker` | Completed | Vitest unit tests passing |
-| P0 | Flagship 3D **Gesture Garden** (persistent flowers, max 40, drag, butterflies) | Completed | Store tests + Playwright + screenshot verified |
-| P0 | **Gesture Composer** validated JSON rule engine + IndexedDB | Completed | Unit tests + Playwright invalid JSON rejection verified |
-| P0 | Camera-free **Demo Mode** (mouse/touch/keyboard + sample playback) | Completed | Playwright E2E verified |
-| P0 | **Developer Lab** (real metrics, fixture replay, landmark SVG, Clear Data) | Completed | Playwright E2E + screenshot verified |
-| P0 | GitHub Actions CI, Pages deploy, Vercel config, governance docs | Completed | Workflows & configs committed |
-| P1 | Additional companions (**Sprout**, **Lumi**, **Nimbus**) | Completed | Rendered in Landing & Playground |
-| P1 | **Web Air Canvas** (5 brushes, undo/redo, PNG export, gesture draw) | Completed | Tab & UI verified |
-| P1 | Experimental **Custom Gesture Trainer** (nearest-centroid, temporal split) | Completed | Unit test + Playwright synthetic train flow verified |
-| P1 | Accessibility (landmarks, skip link, `:focus-visible`, reduced-motion, pause) | Completed | Implemented; manual screen-reader audit optional |
-| P2 | Temporal sequence gestures / WebGL 3D ribbon drawing / PWA / `.exe` build | Deferred | Documented as future scope; not claimed complete |
+| Baseline | Preserve Desktop Studio v0.2.0 (`master` `db967d0`) | Completed | 155/155 Python unittest (`3.161s`) + `pip check` clean |
+| Shared | JSON rule schema, gesture spec & fixtures (`shared/`) | Completed | Verified by both Python `unittest` & TS `vitest` |
+| UX | Simplified **Magic • Create • Explore** + discreet **Advanced** | Completed | Playwright E2E + 16 rendered screenshots; zero `P0`/`P1` UI labels |
+| Camera | 8-state authoritative `cameraState.ts` + persistent `<video>` stream | Completed | `cameraState.test.ts` + mocked `NotAllowedError` E2E |
+| Magic | Full-bleed camera stage, 7 effects incl. lazy BlazeFace Crown, Clean/Tracking | Completed | E2E + screenshots (`06–08`, `15`, `16`); live webcam QA pending |
+| Create | Full-size Air Canvas, arc-length floral brush, cam backdrop, undo/redo, PNG | Completed | E2E floral stroke + screenshot `10-v4-create-canvas.png` |
+| Explore | Sculpted Living Garden diorama, pond, lantern, fireflies, 4 companions | Completed | Fixed `<Canvas>` height & Euler petal twist; screenshot `11-v4-explore-garden.png` |
+| Landing | Dark-to-light 7-world journey, frosted header, SVG portraits, curved dividers | Completed | Instant frame-0 hero LCP; screenshots `01–04` |
+| Onboarding | 5-step skippable Quick Start + `?` Gesture Guide (`<dialog>`) | Completed | E2E + screenshots `05`, `09` |
+| Advanced | `WHEN → DO` Rules, rigorous ≥10-sample Trainer, honest `N/A` Inspector | Completed | E2E JSON error, synthetic+neg training, fixture replay; screenshots `12–14` |
+| Mobile | Responsive `390×844` layout with zero overlap / overflow | Completed | E2E overflow ≤ 2px + screenshot `16-v4-mobile-magic.png` |
+| Deferred | Live webcam physical QA, remote push, public deploy, Windows `.exe` build | Pending user | Documented in `DEMO_GUIDE.md` & `HANDOVER.md` |
 
 ## Pending User Actions
-1. Review branch `floravision-3` and approve merging to `master` & pushing to GitHub.
-2. Perform manual live webcam verification for both **FloraVision Web** and **FloraVision Studio** (`DEMO_GUIDE.md`).
+1. Review branch `floravision-4` (including before/after screenshots in `docs/screenshots/`) and approve merging to `master` & pushing to GitHub.
+2. Perform manual live webcam QA for **FloraVision Web** and **FloraVision Studio** (`DEMO_GUIDE.md`).
 3. Deploy `web/` to Vercel or enable GitHub Pages (`GitHub Actions` source).

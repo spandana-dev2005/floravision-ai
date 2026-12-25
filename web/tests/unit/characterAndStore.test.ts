@@ -30,33 +30,57 @@ describe('CharacterAnimationStateMachine', () => {
 });
 
 describe('CustomGestureTrainer (nearest-centroid)', () => {
-  it('splits train/eval temporally, accepts matching pose, and rejects distant pose', () => {
+  it('enforces >=10 samples, separates live/synthetic & negative eval, and rejects distant poses', () => {
     const open = sharedFixtures.cases.find((c) => c.name === 'right_open_palm')!.landmarks;
     const fist = sharedFixtures.cases.find((c) => c.name === 'right_fist')!.landmarks;
 
-    const samples = Array.from({ length: 8 }, (_, idx) =>
+    const tooFew = Array.from({ length: 8 }, (_, idx) =>
       extractNormalizedSample(
         open.map((p) => ({ x: p.x + idx * 0.001, y: p.y - idx * 0.001, z: 0 })),
         'Right',
         1000 + idx * 100,
+        'synthetic',
       )!,
     );
-    const profile = trainNearestCentroidProfile('p1', 'Wave Palm', 'petal_burst', samples);
-    expect(profile.evalSampleCount).toBeGreaterThan(0);
-    expect(profile.evalAccuracy).toBe(1);
+    expect(() => trainNearestCentroidProfile('p0', 'Too Few', 'petal_burst', tooFew)).toThrow(/10/);
 
-    const hit = predictCustomGesture(extractNormalizedSample(open, 'Right')!.features, [profile]);
+    const positives = Array.from({ length: 12 }, (_, idx) =>
+      extractNormalizedSample(
+        open.map((p) => ({ x: p.x + idx * 0.0012, y: p.y - idx * 0.001, z: 0 })),
+        'Right',
+        1000 + idx * 100,
+        'synthetic',
+      )!,
+    );
+    const negatives = Array.from({ length: 3 }, (_, idx) =>
+      extractNormalizedSample(
+        fist.map((p) => ({ x: p.x + idx * 0.001, y: p.y, z: 0 })),
+        'Right',
+        3000 + idx * 100,
+        'synthetic',
+      )!,
+    );
+    const profile = trainNearestCentroidProfile('p1', 'Wave Palm', 'petal_burst', positives, negatives);
+    expect(profile.syntheticSampleCount).toBe(12);
+    expect(profile.liveSampleCount).toBe(0);
+    expect(profile.evalNegativeTotal).toBe(3);
+    expect(profile.evalNegativeRejections).toBe(3);
+    expect(profile.evalSampleCount).toBeGreaterThanOrEqual(4);
+    expect(profile.evalAccuracy).toBe(1);
+    expect(profile.qualityNote).toMatch(/SYNTHETIC/i);
+
+    const hit = predictCustomGesture(extractNormalizedSample(open, 'Right', 5000, 'live')!.features, [profile]);
     expect(hit.accepted).toBe(true);
     expect(hit.label).toBe('Wave Palm');
 
-    const miss = predictCustomGesture(extractNormalizedSample(fist, 'Right')!.features, [profile]);
+    const miss = predictCustomGesture(extractNormalizedSample(fist, 'Right', 5100, 'live')!.features, [profile]);
     expect(miss.accepted).toBe(false);
     expect(miss.label).toBe('Unknown');
   });
 });
 
 describe('FloraStore Garden bounds & persistence', () => {
-  it('caps garden flowers at MAX_GARDEN_FLOWERS and resets cleanly', () => {
+  it('caps garden flowers at MAX_GARDEN_FLOWERS and resets to 6 starter flowers', () => {
     const st = useFloraStore.getState();
     st.resetGarden();
     for (let i = 0; i < MAX_GARDEN_FLOWERS + 10; i++) {
@@ -66,6 +90,6 @@ describe('FloraStore Garden bounds & persistence', () => {
     st.growSelectedFlower(0.5);
     st.scaleSelectedFlower(0.2);
     st.resetGarden();
-    expect(useFloraStore.getState().flowers.length).toBe(4);
+    expect(useFloraStore.getState().flowers.length).toBe(6);
   });
 });
