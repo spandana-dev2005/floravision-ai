@@ -359,13 +359,28 @@ export function LandingPage() {
                   padding: 18,
                   borderRadius: 14,
                   background: 'var(--fv-cream)',
-                  borderLeft: `4px solid ${activeDemoGesture.color}`,
+                  border: `1.5px solid ${activeDemoGesture.color}40`,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 14,
                 }}
               >
-                <span aria-hidden="true" style={{ fontSize: '2rem' }}>{activeDemoGesture.emoji}</span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    fontSize: '1.85rem',
+                    width: 52,
+                    height: 52,
+                    borderRadius: '50%',
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: `${activeDemoGesture.color}18`,
+                    border: `1px solid ${activeDemoGesture.color}33`,
+                    flexShrink: 0,
+                  }}
+                >
+                  {activeDemoGesture.emoji}
+                </span>
                 <div>
                   <strong style={{ display: 'block', fontSize: '1rem' }}>WHEN {activeDemoGesture.label}</strong>
                   <span style={{ color: 'var(--fv-ink-soft)' }}>DO → {activeDemoGesture.result}</span>
