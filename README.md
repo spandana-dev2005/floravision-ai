@@ -1,101 +1,85 @@
-# 🌸 FloraVision AI 4.0 — Beyond Touch
+# FloraVision AI 5.0 — Intelligent Touchless Interaction Platform
 
-> **Beyond Touch. Beyond Imagination.**  
-> *Turn your hands into magic.*
+> **Real-time computer vision, intelligent gesture recognition, and creative interaction — processed directly on your device.**
 
-FloraVision AI is a **privacy-first spatial AI experience** that turns ordinary hand gestures into live visual magic, creative air painting, an interactive 3D botanical garden, original animated companions, and safe touchless desktop control — with **zero cloud inference, zero accounts, and zero frame uploads**.
+FloraVision AI is a **privacy-first, cross-platform touchless interaction platform** built to demonstrate practical computer vision engineering, human-computer interaction (HCI) rigor, event-driven architecture, and measurable signal-processing performance — with **zero cloud inference, zero logins, and zero raw video uploads**.
 
-It ships as **two connected editions** sharing language-independent gesture specifications, JSON rule schemas, and cross-language landmark fixtures (`shared/`):
+It ships as **two connected editions** backed by language-independent JSON schemas and shared normalized landmark test fixtures (`shared/`):
 
-1. **FloraVision Web** (`web/`) — A camera-first **React 19 + TypeScript + Three.js + React Three Fiber + GSAP + `@mediapipe/tasks-vision`** browser experience organized around **three simple experiences** — **Magic**, **Create**, and **Explore** — plus a discreet **Advanced** toolbox (**Gesture Rules**, **Custom Poses**, **Inspector**), a **5-step skippable Quick Start**, and full **camera-free Demo Mode**.
-2. **FloraVision Studio** (root Python app) — The native **Windows PySide6 + OpenCV + MediaPipe** desktop application with all **8 live vision modes**, including **Face Detection & Tilt-Aligned Floral Crown** and **Desktop-Exclusive Safe Virtual Mouse**.
+1. **FloraVision Web (`web/`)** — A dark engineering studio built with **React 19, TypeScript, Vite, `@mediapipe/tasks-vision` (WASM), Canvas2D, and lazy Three.js/R3F**, organized into **6 coherent modules**.
+2. **FloraVision Studio (`main.py`, Windows)** — The native **Python 3.15 + PySide6 + OpenCV + MediaPipe Tasks + PyAutoGUI** desktop application featuring all **8 vision/interaction modes**, including **Face Detection & Floral Crown** and **Desktop-Exclusive Safe Virtual Mouse**.
 
-> **Live demo URL:** *Not deployed yet — configured for Vercel and GitHub Pages (see [Deployment](#deployment)).*
-
----
-
-## Before & After (v3.0 → v4.0 Visual & UX Redesign)
-
-All captures below are real rendered Chromium screenshots (`1440×900` desktop, SwiftShader WebGL) — zero mockups.
-
-| View | Before (v3.0) | After (v4.0) |
-| :--- | :---: | :---: |
-| **Landing Hero** | ![v3 Landing Hero](docs/screenshots/before/01-landing-hero.png) | ![v4 Landing Hero](docs/screenshots/01-v4-landing-hero.png) |
-| **Living Garden / Explore** | ![v3 Gesture Garden](docs/screenshots/before/03-studio-gesture-garden.png) | ![v4 Living Garden](docs/screenshots/11-v4-explore-garden.png) |
-
-### More Verified v4.0 Captures
-
-| Camera-First Magic — Flowers | Magic — Bloom Companion | Magic — Floral Crown |
-| :---: | :---: | :---: |
-| ![Magic Flowers](docs/screenshots/06-v4-magic-flowers.png) | ![Magic Companions](docs/screenshots/07-v4-magic-companions.png) | ![Magic Crown](docs/screenshots/08-v4-magic-crown.png) |
-
-| Full-Size Create — Air Canvas | Advanced — WHEN → DO Rules | Mobile (`390×844`) — Zero Overlap |
-| :---: | :---: | :---: |
-| ![Create Air Canvas](docs/screenshots/10-v4-create-canvas.png) | ![Advanced Rules](docs/screenshots/12-v4-advanced-rules.png) | ![Mobile Magic](docs/screenshots/16-v4-mobile-magic.png) |
-
-| Quick Start Onboarding | Gesture Guide (`?`) | Advanced — Developer Inspector |
-| :---: | :---: | :---: |
-| ![Onboarding](docs/screenshots/05-v4-onboarding.png) | ![Gesture Guide](docs/screenshots/09-v4-gesture-help.png) | ![Developer Inspector](docs/screenshots/14-v4-advanced-inspector.png) |
+> **Live demo URL:** *Not deployed yet — Vercel & GitHub Pages configs are ready pending user approval.*  
+> **Project status:** **Ready for manual acceptance testing** (all automated suites & visual QA passed; physical webcam QA requires manual run via [DEMO_GUIDE.md](DEMO_GUIDE.md)).
 
 ---
 
-## Simplified Information Architecture
+## Actual Rendered Screenshots (v5.0 Chromium Captures)
 
-Every visitor understands the app within seconds — technical tooling stays tucked inside **Advanced**, and internal labels (`P0`/`P1`) are never shown to ordinary users:
+| Technical Hero — 21-Landmark Hand Constellation | Module A — Vision Studio (Fixture Replay) |
+| :---: | :---: |
+| ![FloraVision 5.0 Hero](docs/screenshots/01-v5-landing-hero.png) | ![Vision Studio](docs/screenshots/03-v5-vision-studio.png) |
 
-- **Magic *(camera-first stage)*** — Full-bleed mirrored webcam preview (or interactive pointer preview) with 7 live effects: **Flowers**, **Butterflies**, **Stars**, **Companions**, **Floral Crown** (lazy BlazeFace model), **Hand Skeleton**, and **Finger Counter** (0–10), plus a **Clean View / Tracking On** toggle.
-- **Create *(Air Canvas)*** — Full-size drawing surface with optional live camera backdrop, **Mouse vs Gesture** input toggle, arc-length spaced **Floral** brush plus **Classic**, **Neon**, **Particle**, and **Rainbow**, 6 colors, Eraser, Undo/Redo (30 steps), inline Clear confirmation, and transparent PNG export.
-- **Explore *(Living Garden)*** — Full-viewport 3D botanical diorama with rolling mossy terrain, curved cobblestone path, reflective lily pond, carved warm stone lantern, swaying grass tufts, layered blossom trees, glowing fireflies, curved teardrop petals, butterfly swarm, **High / Balanced** quality toggle, visual SVG companion chips (**Bloom**, **Sprout**, **Lumi**, **Nimbus**), and persistent blooms saved locally (max 40).
-- **Advanced *(optional toolbox)***
-  - **Gesture Rules:** Friendly `WHEN → DO` builder and toggleable cards; default cooldowns and JSON import/export live inside an expandable `<details>` panel.
-  - **Custom Poses *(Experimental)***: Local nearest-centroid **static pose** classifier requiring **≥ 10 varied examples**, tracking **live vs synthetic** sources separately, supporting competing/negative poses, holding out 35% temporally with a 1-sample gap, and showing honest accuracy disclaimers (static poses only — not waving).
-  - **Inspector:** Real runtime metrics only (`N/A` when inactive), authoritative 8-state camera lifecycle readout, 21-landmark skeleton SVG inspector, shared JSON fixture replay (`SYNTHETIC` labeled), event history, and **Clear Local Data**.
+| Module B — Gesture Control (Slides & Pinch Sandbox) | Module C — Creative Studio (Air Canvas) |
+| :---: | :---: |
+| ![Gesture Control](docs/screenshots/04-v5-gesture-control.png) | ![Creative Studio](docs/screenshots/05-v5-creative-studio.png) |
 
----
+| Module E — Automation Lab (Disarmed-by-Default Rules) | Module F — Intelligence Lab (k-NN k=3 Trainer) |
+| :---: | :---: |
+| ![Automation Lab](docs/screenshots/08-v5-automation-lab.png) | ![Intelligence Lab](docs/screenshots/09-v5-intelligence-lab.png) |
 
-## Authoritative Camera Lifecycle
-
-A single `CameraLifecycleState` drives every badge and button across the Header, Magic stage, Create backdrop, Explore status pill, and Inspector — eliminating contradictory labels:
-
-`inactive` → `requesting_permission` → `loading_model` → `starting` → `active` → `stopping` (plus `permission_denied` and `error` with safe Demo Mode fallback and **Retry Camera**). One persistent hidden `<video>` source element stays mounted across mode switches so changing tabs never drops or duplicates the webcam stream.
+| Module D — Optional 3D Garden Demo (AR Experiences) | Mobile (`390×844`) — Zero Overlap |
+| :---: | :---: |
+| ![Optional 3D Garden](docs/screenshots/07-v5-ar-garden-demo.png) | ![Mobile Vision Studio](docs/screenshots/11-v5-mobile-vision.png) |
 
 ---
 
-## FloraVision Studio — Desktop (`main.py`, Windows)
+## Six Coherent Platform Modules
 
-All 8 native PySide6 modes with `FeatureController` gating and **155 passing tests**:
-1. Hand Tracking • 2. Finger Counting (0–10) • 3. Flower Fingers (ROI-optimized blossoms) • 4. Flower Magic Effects (delta-time petal physics) • 5. Face Detection & Tilt-Aligned Floral Crown • 6. Gesture Recognition (6 poses, per-track smoother) • 7. Thread-Safe Air Canvas (PNG export) • 8. **Virtual Mouse *(Desktop-Exclusive)*** — Disarmed + Dry-Run default, 2s countdown, `pyautogui.FAILSAFE = True`, `Esc` & `Ctrl+Shift+F12` emergency stops.
+| Module | What It Demonstrates |
+| :--- | :--- |
+| **A. Vision Studio** | Mirrored 21-point hand tracking, handedness-corrected L/R track IDs, 0–10 fingers, static + relaxed-thumb classification, BlazeFace detection & tilt readout, One Euro smoothing toggle, RMS jitter, separate **Inference FPS vs Display FPS**, optional calibration, fixture replay, and opt-in coordinate-only recording. |
+| **B. Gesture Control** | Browser-bounded touchless pointer (One Euro smoothed) with pinch drag-and-drop, 5-slide presentation deck controlled via **Swipe Left / Swipe Right**, and honest documentation of the **desktop-exclusive Windows Virtual Mouse**. |
+| **C. Creative Studio** | Air Canvas with `Classic`, `Neon`, `Floral` (arc-length spaced), `Particle`, and `Rainbow` brushes, 6 colors, Eraser, Undo/Redo (30 steps), inline Clear confirmation, transparent PNG export, exact aspect-aligned webcam backdrop, and 2-frame Index-only debounce (`isDrawingPose`). |
+| **D. AR Experiences** | Creative applications of the gesture engine: **Flower Fingers**, EMA-smoothed tilt-aligned **Floral Crown**, **Butterflies**, **Stars**, optional companions (**Bloom**, **Sprout**, **Lumi**, **Nimbus**), and the optional **3D Gesture Garden** demo. |
+| **E. Automation Lab** | Disarmed-by-default `WHEN → DO` workflow engine supporting static poses, `Pinch`, and temporal **Swipes**, allowlisted actions only, cooldowns, conflict alerts, release-gated discrete triggers, IndexedDB persistence, schema-validated JSON I/O, and execution history. |
+| **F. Intelligence Lab** | Personalized **static pose** learning comparing **k-Nearest Neighbors (`k = 3`)** vs **Nearest-Centroid** on wrist/scale/handedness-normalized 63-D vectors, requiring `≥ 10` samples + competing negative poses, temporal 65/35 hold-out split with 1-sample gap, honest `SYNTHETIC` warnings, and opt-in sequence replay/export. |
+
+---
+
+## Root Causes Fixed in v5.0 (Over v3.0 / v4.0)
+
+1. **Inverted Handedness on Un-mirrored Web Video (`coordinateMapping.ts`):** Python flips frames *before* MediaPipe; Web fed raw un-mirrored `<video>` and flipped `x' = 1 - x` *without* swapping `Left ↔ Right`, inverting thumb checks into `"Unknown"`. `mirrorHandToSelfie()` fixes both simultaneously.
+2. **Video-to-Canvas `object-fit: cover` Coordinate Drift (`CameraAlignedStage.tsx`):** Non-16:9 stages cropped video while drawing landmarks linearly across `[0, 1]`. Every tracking/AR/drawing overlay now renders through `computeContentRect()` (`contain` mode) for sub-pixel alignment at every aspect ratio.
+3. **Unintended `40/40` Garden Auto-Spawning (`gestureEventEngine.ts`, `StudioShell.tsx`):** Global rules previously fired `Open Palm → spawn_flower` even outside the Garden and on brief flicker. v5.0 defaults Automation to **disarmed (`false`)**, enforces **enter debounce + exit hysteresis + release-gated discrete triggers**, and scopes garden actions strictly to when `AR → 3D Garden` is active.
+4. **Jitter & Unintended Air Canvas Strokes (`oneEuroFilter.ts`, `types.ts`):** Added adaptive **One Euro filtering** (`83.6%` stationary jitter reduction with `2×` faster step response than fixed EMA) and `isDrawingPose()` (requires Index alone, un-pinched, 2-frame debounce, hard stroke break on tracking loss).
 
 ---
 
 ## Quick Start
 
-### 1. FloraVision Web (Browser)
+### FloraVision Web (`web/`)
 ```bash
 cd web
 npm ci
 npm run dev
 ```
-Open the shown localhost URL. Camera permission is **never** requested on load; explore freely in Demo Mode or click **Enable Camera** inside the studio.
 
-### 2. FloraVision Studio (Windows Desktop)
+### FloraVision Studio (Windows Desktop, `main.py`)
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
+# Or double-click launch_flora.bat
 ```
-Or double-click `launch_flora.bat` after running `setup_windows.bat`.
 
----
-
-## Verification & Testing
-
+## Verification Commands
 ```powershell
-# Desktop Python (155 tests incl. cross-language shared fixtures)
+# Desktop Python (155 tests)
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
 .\.venv\Scripts\python.exe -m pip check
 
-# Web (TypeScript + ESLint + Vitest + Vite Build + Playwright E2E)
+# Web (TypeScript, ESLint, 26 Vitest unit tests, Vite build, 3 Playwright E2E)
 cd web
 npm run typecheck
 npm run lint
@@ -104,23 +88,11 @@ npm run build
 npm run e2e -- --workers=1
 ```
 
-See [TEST_REPORT.md](TEST_REPORT.md) for actual measured bundle sizes, synthetic rendering benchmarks, and test results.
-
----
-
-## Deployment
-
-- **Vercel:** Import the repository with **Root Directory** set to `web` — [web/vercel.json](web/vercel.json) configures SPA rewrites and `Permissions-Policy: camera=(self)`.
-- **GitHub Pages:** Enable **Settings → Pages → Source: GitHub Actions**; `.github/workflows/deploy-pages.yml` builds and publishes `web/dist` automatically.
-- *Note:* Static hosting serves **FloraVision Web** only. The native Python **FloraVision Studio** (including OS Virtual Mouse) runs locally on Windows.
-
----
-
-## Privacy & Known Limitations
-
-- All webcam inference runs **100% locally** on-device; nothing is uploaded or recorded automatically.
-- Browser code **cannot** control the OS cursor; Virtual Mouse remains desktop-exclusive.
-- Single-webcam interactions use planar raycasting and relative landmark depth (not metric 3D reconstruction).
-- Custom Pose Trainer uses a lightweight nearest-centroid classifier for **static poses only** (not a deep neural network and not temporal motion gestures).
-- Physical webcam & live OS cursor checks require manual verification using [DEMO_GUIDE.md](DEMO_GUIDE.md).
-- No open-source license has been assigned yet; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency and model attributions.
+## Key Documentation
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Signal processing pipeline, cross-language contracts, and engineering tradeoffs.
+- [BENCHMARKS.md](BENCHMARKS.md) — Measured desktop ROI speedups, One Euro vs EMA jitter/lag, and production bundle sizes.
+- [TEST_REPORT.md](TEST_REPORT.md) — Full automated test results and visual QA audit.
+- [DEMO_GUIDE.md](DEMO_GUIDE.md) — 10-minute physical webcam acceptance checklist.
+- [PRIVACY.md](PRIVACY.md) — On-device guarantee, opt-in recordings, and model asset notes.
+- [CHANGELOG.md](CHANGELOG.md) — Version history from v0.1.0 through v5.0.0.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Dependency and pretrained model attributions (no open-source license assigned to original code yet without owner approval).

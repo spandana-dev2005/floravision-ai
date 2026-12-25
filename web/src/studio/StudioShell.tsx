@@ -1,78 +1,123 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   Camera,
   CameraOff,
-  Compass,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Hand,
   HelpCircle,
+  Home,
   Paintbrush,
-  Settings2,
   Sparkles,
+  Workflow,
+  X,
 } from 'lucide-react';
-import { useFloraStore, type AdvancedTab, type PrimaryMode } from '../app/store';
+import sharedFixtures from '@shared/test-fixtures/landmark-fixtures.json';
+import { useFloraStore, type StudioModuleId } from '../app/store';
 import { GestureEventEngine } from '../gestures/gestureEventEngine';
+import { classifyGesture, type Handedness, type LandmarkPoint } from '../gestures/types';
 import { RuleCooldownTracker } from '../interaction/ruleEngine';
 import { BrowserHandEngine } from '../vision/browserHandEngine';
 import { getCameraUiMeta } from '../vision/cameraState';
-import { MagicStage } from './MagicStage';
-import { WebAirCanvas } from './WebAirCanvas';
-import { GestureGarden } from '../scenes/GestureGarden';
-import { GestureComposer } from './GestureComposer';
-import { CustomGestureTrainer } from './CustomGestureTrainer';
-import { DeveloperLab } from '../developer/DeveloperLab';
-import { GestureHelpDialog, OnboardingOverlay } from './OnboardingOverlay';
+import { ArExperiences } from './ArExperiences';
+import { AutomationLab } from './AutomationLab';
+import { CreativeStudio } from './CreativeStudio';
+import { GestureControlModule } from './GestureControlModule';
+import { IntelligenceLab } from './IntelligenceLab';
+import { VisionStudio } from './VisionStudio';
 
-const PRIMARY_TABS: Array<{ id: PrimaryMode; label: string; icon: typeof Sparkles }> = [
-  { id: 'magic', label: 'Magic', icon: Sparkles },
-  { id: 'create', label: 'Create', icon: Paintbrush },
-  { id: 'explore', label: 'Explore', icon: Compass },
+const NAV_ITEMS: Array<{ id: StudioModuleId; label: string; icon: typeof Activity; hint: string }> = [
+  { id: 'vision', label: 'Vision Studio', icon: Activity, hint: 'Tracking, fingers, face & calibration' },
+  { id: 'control', label: 'Gesture Control', icon: Hand, hint: 'Pointer sandbox, slides & desktop bridge' },
+  { id: 'creative', label: 'Creative Studio', icon: Paintbrush, hint: 'Air Canvas & arc-length brushes' },
+  { id: 'ar', label: 'AR Experiences', icon: Sparkles, hint: 'Flowers, crown, particles & optional garden' },
+  { id: 'automation', label: 'Automation Lab', icon: Workflow, hint: 'WHEN → DO rules & JSON schema' },
+  { id: 'intelligence', label: 'Intelligence Lab', icon: Cpu, hint: 'k-NN / Centroid poses & recordings' },
 ];
 
 export function StudioShell() {
-  const primaryMode = useFloraStore((s) => s.primaryMode);
-  const setPrimaryMode = useFloraStore((s) => s.setPrimaryMode);
-  const advancedTab = useFloraStore((s) => s.advancedTab);
-  const setAdvancedTab = useFloraStore((s) => s.setAdvancedTab);
+  const activeModule = useFloraStore((s) => s.activeModule);
+  const setActiveModule = useFloraStore((s) => s.setActiveModule);
+  const arSubMode = useFloraStore((s) => s.arSubMode);
+  const sidebarCollapsed = useFloraStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useFloraStore((s) => s.setSidebarCollapsed);
   const setRoute = useFloraStore((s) => s.setRoute);
   const cameraState = useFloraStore((s) => s.cameraState);
   const cameraDetail = useFloraStore((s) => s.cameraDetail);
   const setCameraState = useFloraStore((s) => s.setCameraState);
-  const magicEffect = useFloraStore((s) => s.magicEffect);
-  const onboardingDone = useFloraStore((s) => s.onboardingDone);
-  const setOnboardingOpen = useFloraStore((s) => s.setOnboardingOpen);
+  const setVideoDims = useFloraStore((s) => s.setVideoDims);
+  const smoothingEnabled = useFloraStore((s) => s.smoothingEnabled);
+  const calibration = useFloraStore((s) => s.calibration);
+  const automationArmed = useFloraStore((s) => s.automationArmed);
+  const helpOpen = useFloraStore((s) => s.helpOpen);
   const setHelpOpen = useFloraStore((s) => s.setHelpOpen);
+  const rules = useFloraStore((s) => s.rules);
+  const recordings = useFloraStore((s) => s.recordings);
+  const metrics = useFloraStore((s) => s.metrics);
+  const lastActionToast = useFloraStore((s) => s.lastActionToast);
+  const setLastActionToast = useFloraStore((s) => s.setLastActionToast);
   const updateMetrics = useFloraStore((s) => s.updateMetrics);
   const setLatestPerception = useFloraStore((s) => s.setLatestPerception);
   const executeSafeAction = useFloraStore((s) => s.executeSafeAction);
   const scaleSelectedFlower = useFloraStore((s) => s.scaleSelectedFlower);
-  const rules = useFloraStore((s) => s.rules);
 
   const sharedVideoRef = useRef<HTMLVideoElement>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
+  const [faceTrackingOn, setFaceTrackingOn] = useState(false);
   const engineRef = useRef<BrowserHandEngine | null>(null);
   const eventEngineRef = useRef(new GestureEventEngine());
   const cooldownRef = useRef(new RuleCooldownTracker());
+  const helpDialogRef = useRef<HTMLDialogElement>(null);
+  const replayTimerRef = useRef<number | null>(null);
+
   const rulesRef = useRef(rules);
   rulesRef.current = rules;
+  const armedRef = useRef(automationArmed);
+  armedRef.current = automationArmed;
+  const moduleRef = useRef(activeModule);
+  moduleRef.current = activeModule;
+  const arModeRef = useRef(arSubMode);
+  arModeRef.current = arSubMode;
 
   const camMeta = getCameraUiMeta(cameraState, cameraDetail);
-  const isDarkHeader = primaryMode === 'magic';
+  const activeNav = NAV_ITEMS.find((n) => n.id === activeModule) ?? NAV_ITEMS[0];
 
-  // Open friendly quick-start onboarding immediately for first-time visitors
+  // Auto-fade action toast
   useEffect(() => {
-    if (!onboardingDone) {
-      setOnboardingOpen(true);
-    }
-  }, [onboardingDone, setOnboardingOpen]);
+    if (!lastActionToast) return;
+    const t = window.setTimeout(() => setLastActionToast(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [lastActionToast, setLastActionToast]);
 
-  // Toggle BlazeFace only when user selects Floral Crown in Magic mode
+  // Sync FaceDetector toggle (only active when explicitly requested or in AR Floral Crown)
   useEffect(() => {
-    engineRef.current?.setFaceDetectionEnabled(primaryMode === 'magic' && magicEffect === 'crown');
-  }, [primaryMode, magicEffect]);
+    const needFace = faceTrackingOn || (activeModule === 'ar' && arSubMode === 'crown');
+    engineRef.current?.setFaceDetectionEnabled(needFace);
+  }, [faceTrackingOn, activeModule, arSubMode]);
 
-  // Guarantee camera tracks & models are cleanly disposed on unmount
+  useEffect(() => {
+    engineRef.current?.setSmoothingEnabled(smoothingEnabled);
+  }, [smoothingEnabled]);
+
+  useEffect(() => {
+    eventEngineRef.current.setCalibration(calibration);
+  }, [calibration]);
+
+  // Native help dialog control
+  useEffect(() => {
+    const dlg = helpDialogRef.current;
+    if (!dlg) return;
+    if (helpOpen && !dlg.open) dlg.showModal();
+    if (!helpOpen && dlg.open) dlg.close();
+  }, [helpOpen]);
+
+  // Cleanup camera & replay timers cleanly on unmount
   useEffect(() => {
     const evEng = eventEngineRef.current;
     return () => {
+      if (replayTimerRef.current !== null) window.clearInterval(replayTimerRef.current);
       engineRef.current?.dispose();
       engineRef.current = null;
       evEng.reset();
@@ -87,7 +132,6 @@ export function StudioShell() {
       setLatestPerception([], []);
       return;
     }
-
     if (!sharedVideoRef.current) return;
     if (!engineRef.current) {
       engineRef.current = new BrowserHandEngine({
@@ -95,7 +139,16 @@ export function StudioShell() {
         onStateChange: (state, detail) => setCameraState(state, detail ?? null),
         onStreamChange: (stream) => setMediaStream(stream),
         onSnapshot: (snap) => {
+          if (snap.videoWidth > 0 && snap.videoHeight > 0) {
+            setVideoDims(snap.videoWidth, snap.videoHeight);
+          }
           setLatestPerception(snap.hands, snap.faces);
+
+          const events = snap.source === 'live'
+            ? eventEngineRef.current.processHands(snap.hands, snap.timestampMs, false)
+            : [];
+          const swipeEv = events.find((e) => e.type === 'temporal_swipe');
+
           updateMetrics({
             source: snap.source,
             cameraResolution: snap.cameraResolution,
@@ -105,185 +158,267 @@ export function StudioShell() {
             faceCount: snap.faces.length,
             landmarkCount: snap.hands.reduce((sum, h) => sum + h.landmarks.length, 0),
             gestureState: snap.hands.length ? snap.primaryGesture : 'None',
+            lastTemporalGesture: swipeEv ? swipeEv.gesture : undefined,
             trackIds: snap.hands.map((h) => h.trackId),
             inferenceLatencyMs: snap.inferenceLatencyMs,
+            inferenceFps: snap.inferenceFps,
+            landmarkJitter: snap.landmarkJitter,
             droppedFrames: snap.droppedFrames,
           });
 
-          if (snap.source === 'live') {
-            const events = eventEngineRef.current.processHands(snap.hands, snap.timestampMs, false);
-            for (const ev of events) {
-              if (ev.type === 'two_hand_scale' && ev.scaleDelta) {
-                scaleSelectedFlower(ev.scaleDelta * 2.5);
-              } else if (ev.type === 'gesture_started' || ev.type === 'pinch_started') {
-                const fired = cooldownRef.current.evaluate(
-                  ev.gesture === 'Unknown' ? 'Pinch' : ev.gesture,
-                  rulesRef.current,
-                  ev.timestampMs,
-                );
-                for (const r of fired) executeSafeAction(r.action, 'live', r.gesture);
+          // ROOT CAUSE FIX (v5.0): Rules NEVER silently spawn flowers in unrelated modes!
+          for (const ev of events) {
+            if (ev.type === 'two_hand_scale' && ev.scaleDelta && moduleRef.current === 'ar' && arModeRef.current === 'garden') {
+              scaleSelectedFlower(ev.scaleDelta * 2.5);
+              continue;
+            }
+            if (!armedRef.current) continue;
+            if (ev.type === 'gesture_started' || ev.type === 'pinch_started' || ev.type === 'temporal_swipe') {
+              if (ev.gesture === 'Unknown') continue;
+              const fired = cooldownRef.current.evaluate(ev.gesture, rulesRef.current, ev.timestampMs);
+              for (const r of fired) {
+                // Scope garden-mutating rules strictly to when AR Garden is actively open
+                if ((r.action === 'spawn_flower' || r.action === 'grow_selected' || r.action === 'reset_garden') && !(moduleRef.current === 'ar' && arModeRef.current === 'garden')) {
+                  continue;
+                }
+                executeSafeAction(r.action, 'live', r.gesture);
               }
             }
           }
         },
       });
     }
-    engineRef.current.setFaceDetectionEnabled(primaryMode === 'magic' && magicEffect === 'crown');
+    engineRef.current.setSmoothingEnabled(smoothingEnabled);
+    engineRef.current.setFaceDetectionEnabled(faceTrackingOn || (activeModule === 'ar' && arSubMode === 'crown'));
     await engineRef.current.startCamera(sharedVideoRef.current);
   };
 
+  const handleReplayFixture = (fixtureIdx: number) => {
+    const item = sharedFixtures.cases[fixtureIdx];
+    const lms = item.landmarks as LandmarkPoint[];
+    const handedness = item.handedness as Handedness;
+    const classified = classifyGesture(lms, handedness);
+    setLatestPerception([{ trackId: 99, handedness, confidence: 1, landmarks: lms }], []);
+    updateMetrics({
+      source: 'synthetic',
+      handCount: 1,
+      landmarkCount: 21,
+      gestureState: classified,
+      trackIds: [99],
+      inferenceLatencyMs: null,
+      inferenceFps: null,
+      landmarkJitter: null,
+    });
+    setLastActionToast(`SYNTHETIC fixture "${item.name}" → ${classified}`);
+  };
+
+  const handleReplaySequence = (recId: string) => {
+    const rec = recordings.find((r) => r.id === recId);
+    if (!rec || !rec.frames.length) return;
+    if (replayTimerRef.current !== null) window.clearInterval(replayTimerRef.current);
+    setActiveModule('vision');
+    let i = 0;
+    replayTimerRef.current = window.setInterval(() => {
+      const f = rec.frames[i];
+      if (!f) {
+        if (replayTimerRef.current !== null) window.clearInterval(replayTimerRef.current);
+        replayTimerRef.current = null;
+        return;
+      }
+      setLatestPerception(f.hands, []);
+      updateMetrics({
+        source: rec.source === 'live' ? 'synthetic' : 'synthetic',
+        handCount: f.hands.length,
+        landmarkCount: f.hands.reduce((s, h) => s + h.landmarks.length, 0),
+        gestureState: f.hands.length ? classifyGesture(f.hands[0].landmarks, f.hands[0].handedness) : 'None',
+        trackIds: f.hands.map((h) => h.trackId),
+      });
+      i += 1;
+      if (i >= rec.frames.length) {
+        if (replayTimerRef.current !== null) window.clearInterval(replayTimerRef.current);
+        replayTimerRef.current = null;
+      }
+    }, 50);
+  };
+
   return (
-    <div className="fv-app-shell" style={{ background: isDarkHeader ? 'var(--fv-midnight)' : 'var(--fv-ivory)' }}>
-      {/* Single persistent camera source video — never unmounted during mode switches */}
+    <div className="fv-shell">
+      {/* Persistent off-flow camera source video (never unmounted on module switch!) */}
       <video
         ref={sharedVideoRef}
         autoPlay
         playsInline
         muted
         aria-hidden="true"
-        style={{
-          position: 'fixed',
-          width: 1,
-          height: 1,
-          opacity: 0,
-          pointerEvents: 'none',
-          top: -10,
-          left: -10,
-        }}
+        style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none', top: -10, left: -10 }}
       />
 
-      {/* Simplified Single Top Bar */}
-      <header className={`fv-studio-header ${isDarkHeader ? 'fv-studio-header-dark' : 'fv-studio-header-light'}`}>
-        <button
-          type="button"
-          onClick={() => {
-            engineRef.current?.stopCamera();
-            setRoute('landing');
-          }}
-          className={`fv-btn ${isDarkHeader ? 'fv-btn-ghost-light' : 'fv-btn-ghost'}`}
-          style={{ paddingLeft: 6, paddingRight: 10 }}
-        >
-          <img src="./icons/floravision-logo.svg" alt="" width="28" height="28" />
-          <span className="font-display" style={{ fontSize: '1.15rem', fontWeight: 700 }}>FloraVision</span>
-        </button>
+      {/* Compact Dark Studio Top Header */}
+      <header className="fv-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            className="fv-btn fv-btn-ghost"
+            style={{ padding: '4px 8px' }}
+            onClick={() => {
+              engineRef.current?.stopCamera();
+              setRoute('landing');
+            }}
+            aria-label="Back to overview"
+          >
+            <Home size={15} />
+          </button>
+          <img src="./icons/floravision-logo.svg" alt="" width="24" height="24" />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: '0.96rem' }}>FloraVision AI</span>
+            <span style={{ fontSize: '0.74rem', color: 'var(--fv-text-muted)' }}>| {activeNav.label}</span>
+          </div>
+        </div>
 
-        {/* 3 Primary Experiences */}
-        <nav aria-label="Primary experiences" className={`fv-mode-tabs ${isDarkHeader ? 'fv-mode-tabs-dark' : 'fv-mode-tabs-light'}`}>
-          {PRIMARY_TABS.map(({ id, label, icon: Icon }) => {
-            const active = primaryMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setPrimaryMode(id)}
-                className={`fv-btn ${active ? (isDarkHeader ? 'fv-btn-gold' : 'fv-btn-primary') : (isDarkHeader ? 'fv-btn-ghost-light' : 'fv-btn-ghost')}`}
-                style={{ minBlockSize: 36, padding: '6px 16px', fontSize: '0.88rem' }}
-              >
-                <Icon size={15} /> {label}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Authoritative Camera Pill + Help + Discreet Advanced */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span
             role="status"
             aria-live="polite"
-            className={`fv-pill ${
+            className={`fv-badge ${
               camMeta.tone === 'active'
-                ? 'fv-pill-live'
+                ? 'fv-badge-live'
                 : camMeta.tone === 'busy'
-                  ? 'fv-pill-busy'
+                  ? 'fv-badge-busy'
                   : camMeta.tone === 'error'
-                    ? 'fv-pill-error'
+                    ? 'fv-badge-error'
                     : ''
             }`}
           >
             {camMeta.isLive && <span className="fv-live-dot" aria-hidden="true" />}
             {camMeta.badgeLabel}
           </span>
-
-          {primaryMode !== 'magic' && (
-            <button
-              type="button"
-              disabled={camMeta.buttonDisabled}
-              className={`fv-btn ${camMeta.isLive ? 'fv-btn-danger' : 'fv-btn-primary'}`}
-              style={{ minBlockSize: 36, padding: '6px 14px', fontSize: '0.84rem' }}
-              onClick={() => void handleToggleCamera()}
-            >
-              {camMeta.isLive ? <CameraOff size={15} /> : <Camera size={15} />}
-              {camMeta.buttonLabel}
-            </button>
-          )}
-
           <button
             type="button"
-            aria-label="Gesture guide"
-            title="Gesture guide"
-            onClick={() => setHelpOpen(true)}
-            className={`fv-btn ${isDarkHeader ? 'fv-btn-ghost-light' : 'fv-btn-ghost'}`}
-            style={{ minBlockSize: 36, padding: '6px 10px' }}
+            disabled={camMeta.buttonDisabled}
+            className={`fv-btn ${camMeta.isLive ? 'fv-btn-danger' : 'fv-btn-primary'}`}
+            style={{ minBlockSize: 32, padding: '4px 12px', fontSize: '0.8rem' }}
+            onClick={() => void handleToggleCamera()}
           >
-            <HelpCircle size={18} />
+            {camMeta.isLive ? <CameraOff size={13} /> : <Camera size={13} />}
+            {camMeta.buttonLabel}
           </button>
-
           <button
             type="button"
-            aria-pressed={primaryMode === 'advanced'}
-            onClick={() => setPrimaryMode(primaryMode === 'advanced' ? 'magic' : 'advanced')}
-            className={`fv-btn ${primaryMode === 'advanced' ? 'fv-btn-violet' : isDarkHeader ? 'fv-btn-outline-light' : 'fv-btn-outline'}`}
-            style={{ minBlockSize: 36, padding: '6px 12px', fontSize: '0.82rem' }}
+            className="fv-btn fv-btn-ghost"
+            style={{ minBlockSize: 32, padding: '4px 8px' }}
+            aria-label="Gesture guide"
+            onClick={() => setHelpOpen(true)}
           >
-            <Settings2 size={15} /> Advanced
+            <HelpCircle size={16} />
           </button>
         </div>
       </header>
 
-      <main id="main-content" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {primaryMode === 'magic' && (
-          <MagicStage mediaStream={mediaStream} onToggleCamera={() => void handleToggleCamera()} />
-        )}
-        {primaryMode === 'create' && <WebAirCanvas mediaStream={mediaStream} />}
-        {primaryMode === 'explore' && <GestureGarden />}
-        {primaryMode === 'advanced' && (
-          <div style={{ padding: '20px clamp(16px, 4vw, 40px)', maxWidth: 1120, width: '100%', margin: '0 auto', display: 'grid', gap: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div>
-                <h2 style={{ fontSize: '1.65rem' }}>Advanced Tools</h2>
-                <p style={{ fontSize: '0.9rem', color: 'var(--fv-ink-soft)' }}>
-                  Customize gesture rules, experiment with custom poses, or inspect live technical metrics.
-                </p>
-              </div>
-              <div className="fv-mode-tabs fv-mode-tabs-light">
-                {([
-                  ['rules', 'Gesture Rules'],
-                  ['trainer', 'Custom Poses'],
-                  ['inspector', 'Inspector'],
-                ] as Array<[AdvancedTab, string]>).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`fv-btn ${advancedTab === id ? 'fv-btn-violet' : 'fv-btn-ghost'}`}
-                    style={{ minBlockSize: 34, padding: '5px 14px', fontSize: '0.84rem' }}
-                    onClick={() => setAdvancedTab(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+      <div className="fv-shell-body">
+        {/* Collapsible 6-Module Navigation Sidebar */}
+        <nav aria-label="Studio modules" className={`fv-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          {NAV_ITEMS.map(({ id, label, icon: Icon, hint }) => {
+            const active = activeModule === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                title={hint}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setActiveModule(id)}
+                className={`fv-nav-item ${active ? 'active' : ''}`}
+              >
+                <Icon size={17} style={{ flexShrink: 0 }} />
+                {!sidebarCollapsed && <span>{label}</span>}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="fv-btn fv-btn-ghost"
+            style={{ marginTop: 'auto', justifyContent: 'center', fontSize: '0.74rem' }}
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? <ChevronRight size={15} /> : <><ChevronLeft size={15} /> Collapse</>}
+          </button>
+        </nav>
+
+        {/* Central Workspace */}
+        <main id="main-content" className="fv-workspace">
+          {lastActionToast && (
+            <div role="status" className="fv-badge fv-badge-cyan" style={{ alignSelf: 'flex-start' }}>
+              {lastActionToast}
             </div>
+          )}
 
-            {advancedTab === 'rules' && <GestureComposer />}
-            {advancedTab === 'trainer' && <CustomGestureTrainer />}
-            {advancedTab === 'inspector' && <DeveloperLab />}
-          </div>
-        )}
-      </main>
+          {activeModule === 'vision' && (
+            <VisionStudio
+              mediaStream={mediaStream}
+              onToggleCamera={() => void handleToggleCamera()}
+              faceTrackingOn={faceTrackingOn}
+              onToggleFaceTracking={setFaceTrackingOn}
+              onReplayFixture={handleReplayFixture}
+            />
+          )}
+          {activeModule === 'control' && <GestureControlModule />}
+          {activeModule === 'creative' && <CreativeStudio mediaStream={mediaStream} />}
+          {activeModule === 'ar' && <ArExperiences mediaStream={mediaStream} />}
+          {activeModule === 'automation' && <AutomationLab />}
+          {activeModule === 'intelligence' && <IntelligenceLab onReplaySequence={handleReplaySequence} />}
+        </main>
+      </div>
 
-      <OnboardingOverlay onRequestCamera={() => void handleToggleCamera()} />
-      <GestureHelpDialog />
+      {/* Slim Engineering Status Bar */}
+      <footer className="fv-statusbar">
+        <span>
+          FloraVision AI 5.0 • Local On-Device Pipeline • Mirror+Handedness-Flip Active
+        </span>
+        <span className="fv-mono">
+          Rules: {automationArmed ? 'ARMED' : 'SANDBOX'} • One Euro: {smoothingEnabled ? 'ON' : 'OFF'} • Infer: {camMeta.isLive && metrics.inferenceFps !== null ? `${metrics.inferenceFps.toFixed(1)}Hz` : 'N/A'} • Render: {metrics.fps !== null ? `${metrics.fps.toFixed(1)}Hz` : 'N/A'}
+        </span>
+      </footer>
+
+      {/* Always-accessible Gesture Guide Dialog */}
+      <dialog
+        ref={helpDialogRef}
+        aria-labelledby="fv-guide-heading"
+        onCancel={() => setHelpOpen(false)}
+        style={{
+          maxWidth: 500,
+          width: '92vw',
+          padding: 22,
+          borderRadius: 12,
+          border: '1px solid var(--fv-border-strong)',
+          background: 'var(--fv-surface)',
+          color: 'var(--fv-text)',
+          boxShadow: 'var(--fv-shadow-panel)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <h2 id="fv-guide-heading" style={{ fontSize: '1.15rem' }}>Supported Gestures</h2>
+          <button type="button" className="fv-btn fv-btn-ghost" onClick={() => setHelpOpen(false)} aria-label="Close gesture guide">
+            <X size={16} />
+          </button>
+        </div>
+        <div style={{ display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+          {[
+            ['✋ Open Palm', 'Static pose — triggers rules (or releases particles in AR).'],
+            ['👆 One Finger', 'Static pose — pointer tracking & Air Canvas drawing (index alone).'],
+            ['✌️ Peace Sign', 'Static pose — index + middle raised.'],
+            ['👍 Thumbs Up', 'Static pose — thumb raised alone.'],
+            ['✊ Fist', 'Static pose — all fingers folded.'],
+            ['🤘 Rock Sign', 'Static pose — index + pinky raised.'],
+            ['🤏 Pinch', 'Continuous — scale-invariant thumb/index distance with hysteresis.'],
+            ['⬅️ / ➡️ Swipe', 'Temporal trajectory — palm movement navigates presentation slides.'],
+          ].map(([k, v]) => (
+            <div key={k} className="fv-panel-alt" style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <strong style={{ whiteSpace: 'nowrap' }}>{k}</strong>
+              <span style={{ color: 'var(--fv-text-muted)', textAlign: 'right' }}>{v}</span>
+            </div>
+          ))}
+        </div>
+      </dialog>
     </div>
   );
 }

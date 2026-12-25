@@ -28,8 +28,8 @@ export function App() {
   useEffect(() => {
     document.title =
       route === 'studio'
-        ? 'Studio | FloraVision AI — Beyond Touch'
-        : 'FloraVision AI — Beyond Touch';
+        ? 'Studio | FloraVision AI — Intelligent Touchless Interaction Platform'
+        : 'FloraVision AI — Intelligent Touchless Interaction Platform';
   }, [route]);
 
   return (

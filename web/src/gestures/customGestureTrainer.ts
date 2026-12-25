@@ -1,5 +1,7 @@
 import { normalizeLandmarks, type Handedness, type LandmarkPoint } from './types';
 
+export type ClassifierAlgorithm = 'nearest-centroid' | 'knn-3';
+
 export interface CustomGestureSample {
   features: number[];
   capturedAtMs: number;
@@ -10,7 +12,9 @@ export interface CustomGestureProfile {
   id: string;
   name: string;
   action: string;
+  algorithm: ClassifierAlgorithm;
   samples: CustomGestureSample[];
+  trainFeatures: number[][];
   negativeSampleCount: number;
   liveSampleCount: number;
   syntheticSampleCount: number;
@@ -18,8 +22,10 @@ export interface CustomGestureProfile {
   maxDistanceThreshold: number;
   evalSampleCount: number;
   evalPositiveHits: number;
+  evalPositiveTotal: number;
   evalNegativeRejections: number;
   evalNegativeTotal: number;
+  evalBalancedAccuracy: number | null;
   evalAccuracy: number | null;
   qualityNote: string;
   trainedAtMs: number;
@@ -29,6 +35,7 @@ export interface PredictionResult {
   profileId: string | null;
   label: string;
   distance: number;
+  algorithm: ClassifierAlgorithm;
   accepted: boolean;
 }
 
@@ -55,6 +62,17 @@ function computeCentroid(vectors: number[][]): number[] {
   return out;
 }
 
+function distanceToProfile(features: number[], profile: CustomGestureProfile): number {
+  if (profile.algorithm === 'knn-3' && profile.trainFeatures?.length >= 3) {
+    const dists = profile.trainFeatures
+      .map((vec) => euclidean(features, vec))
+      .sort((a, b) => a - b)
+      .slice(0, 3);
+    return dists.reduce((s, d) => s + d, 0) / dists.length;
+  }
+  return euclidean(features, profile.centroid);
+}
+
 export function extractNormalizedSample(
   landmarks: LandmarkPoint[],
   handedness: Handedness,
@@ -67,11 +85,13 @@ export function extractNormalizedSample(
 }
 
 /**
- * Transparent local nearest-centroid static-pose classifier.
- * - Requires at least MIN_TRAINING_SAMPLES (10) varied examples.
- * - Temporal 65/35 hold-out split with a 1-sample gap to avoid leakage.
- * - Accepts optional competing/negative samples to measure false-accept rate.
- * - Clearly distinguishes live vs synthetic data and never overstates accuracy.
+ * Trains a transparent on-device static-pose profile using either:
+ * - Nearest-Centroid (fast single-prototype mean)
+ * - Distance-averaged k-NN (k=3, captures subtle pose variance)
+ *
+ * Uses a temporal 65/35 hold-out split with a 1-sample gap to reduce leakage.
+ * Reports honest recall, specificity, and balanced accuracy — never inflates
+ * tiny or negative-free test sets into real-world reliability claims.
  */
 export function trainNearestCentroidProfile(
   id: string,
@@ -80,6 +100,7 @@ export function trainNearestCentroidProfile(
   samples: CustomGestureSample[],
   negativeSamples: CustomGestureSample[] = [],
   rejectionFactor = 1.6,
+  algorithm: ClassifierAlgorithm = 'nearest-centroid',
 ): CustomGestureProfile {
   if (samples.length < MIN_TRAINING_SAMPLES) {
     throw new Error(
@@ -94,23 +115,64 @@ export function trainNearestCentroidProfile(
   const evalPos = ordered.slice(evalStart).map((s) => s.features);
 
   const centroid = computeCentroid(trainSet);
-  const trainDists = trainSet.map((v) => euclidean(v, centroid));
+  const trainDists = trainSet.map((v, idx) => {
+    if (algorithm === 'knn-3' && trainSet.length >= 4) {
+      const others = trainSet
+        .filter((_, j) => j !== idx)
+        .map((o) => euclidean(v, o))
+        .sort((a, b) => a - b)
+        .slice(0, 3);
+      return others.reduce((s, d) => s + d, 0) / others.length;
+    }
+    return euclidean(v, centroid);
+  });
+
   const meanDist = trainDists.reduce((s, d) => s + d, 0) / trainDists.length;
   const stdDist = Math.sqrt(
     trainDists.reduce((s, d) => s + (d - meanDist) ** 2, 0) / trainDists.length,
   );
   const maxDistanceThreshold = Math.max(0.8, (meanDist + stdDist * 1.45) * rejectionFactor);
 
-  const evalPositiveHits = evalPos.filter((v) => euclidean(v, centroid) <= maxDistanceThreshold).length;
+  const tempProfile: CustomGestureProfile = {
+    id,
+    name: name.trim(),
+    action,
+    algorithm,
+    samples: ordered,
+    trainFeatures: trainSet,
+    negativeSampleCount: negativeSamples.length,
+    liveSampleCount: 0,
+    syntheticSampleCount: 0,
+    centroid,
+    maxDistanceThreshold,
+    evalSampleCount: 0,
+    evalPositiveHits: 0,
+    evalPositiveTotal: evalPos.length,
+    evalNegativeRejections: 0,
+    evalNegativeTotal: negativeSamples.length,
+    evalBalancedAccuracy: null,
+    evalAccuracy: null,
+    qualityNote: '',
+    trainedAtMs: Date.now(),
+  };
+
+  const evalPositiveHits = evalPos.filter(
+    (v) => distanceToProfile(v, tempProfile) <= maxDistanceThreshold,
+  ).length;
   const evalNegativeTotal = negativeSamples.length;
   const evalNegativeRejections = negativeSamples.filter(
-    (s) => euclidean(s.features, centroid) > maxDistanceThreshold,
+    (s) => distanceToProfile(s.features, tempProfile) > maxDistanceThreshold,
   ).length;
 
   const evalSampleCount = evalPos.length + evalNegativeTotal;
   const evalAccuracy =
-    evalSampleCount >= 4
+    evalSampleCount >= 4 && evalNegativeTotal > 0
       ? (evalPositiveHits + evalNegativeRejections) / evalSampleCount
+      : null;
+
+  const evalBalancedAccuracy =
+    evalPos.length >= 2 && evalNegativeTotal >= 2
+      ? ((evalPositiveHits / evalPos.length) + (evalNegativeRejections / evalNegativeTotal)) / 2
       : null;
 
   const liveSampleCount = ordered.filter((s) => s.source === 'live').length;
@@ -118,28 +180,23 @@ export function trainNearestCentroidProfile(
 
   const qualityNote =
     evalNegativeTotal === 0
-      ? 'Add competing/other poses to test false positives. Static poses only (not motion like waving).'
+      ? 'No competing poses provided — overall accuracy withheld (N/A) to avoid misleading claims.'
       : syntheticSampleCount > 0 && liveSampleCount === 0
-        ? 'Trained on SYNTHETIC demo data only — re-capture live examples for real use.'
-        : 'Static pose classifier (does not detect temporal gestures such as waving).';
+        ? 'Evaluated on SYNTHETIC fixture data only — NOT proof of real-world webcam accuracy.'
+        : 'Static pose model only — does not detect temporal motion gestures like waving or swipes.';
 
   return {
-    id,
-    name: name.trim(),
-    action,
-    samples: ordered,
-    negativeSampleCount: evalNegativeTotal,
+    ...tempProfile,
     liveSampleCount,
     syntheticSampleCount,
-    centroid,
-    maxDistanceThreshold,
     evalSampleCount,
     evalPositiveHits,
+    evalPositiveTotal: evalPos.length,
     evalNegativeRejections,
     evalNegativeTotal,
+    evalBalancedAccuracy,
     evalAccuracy,
     qualityNote,
-    trainedAtMs: Date.now(),
   };
 }
 
@@ -148,26 +205,29 @@ export function predictCustomGesture(
   profiles: CustomGestureProfile[],
 ): PredictionResult {
   if (!features.length || !profiles.length) {
-    return { profileId: null, label: 'Unknown', distance: Infinity, accepted: false };
+    return { profileId: null, label: 'Unknown', distance: Infinity, algorithm: 'nearest-centroid', accepted: false };
   }
 
   let best: CustomGestureProfile | null = null;
   let bestDist = Infinity;
   for (const profile of profiles) {
     if (!profile.centroid.length) continue;
-    const d = euclidean(features, profile.centroid);
+    const d = distanceToProfile(features, profile);
     if (d < bestDist) {
       bestDist = d;
       best = profile;
     }
   }
 
-  if (!best) return { profileId: null, label: 'Unknown', distance: Infinity, accepted: false };
+  if (!best) {
+    return { profileId: null, label: 'Unknown', distance: Infinity, algorithm: 'nearest-centroid', accepted: false };
+  }
   const accepted = bestDist <= best.maxDistanceThreshold;
   return {
     profileId: accepted ? best.id : null,
     label: accepted ? best.name : 'Unknown',
     distance: bestDist,
+    algorithm: best.algorithm ?? 'nearest-centroid',
     accepted,
   };
 }

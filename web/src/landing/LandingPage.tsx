@@ -1,103 +1,182 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
-  Compass,
-  Crown,
-  Flower2,
+  Cpu,
+  Hand,
   Laptop,
+  Lock,
   Paintbrush,
   Pause,
   Play,
   ShieldCheck,
   Sparkles,
+  Workflow,
 } from 'lucide-react';
-import { useFloraStore, type MagicEffectId, type PrimaryMode } from '../app/store';
-import { COMPANIONS, type CharacterAnimState, type CompanionId } from '../characters/stateMachine';
-import { BotanicalStaticFallback } from '../components/WebGLErrorBoundary';
+import sharedFixtures from '@shared/test-fixtures/landmark-fixtures.json';
+import { useFloraStore, type StudioModuleId } from '../app/store';
+import { classifyGesture, GESTURE_EMOJIS, type Handedness, type LandmarkPoint } from '../gestures/types';
 
-const LandingScene = lazy(() =>
-  import('./LandingScene').then((m) => ({ default: m.LandingScene })),
-);
+const BONES: Array<[number, number]> = [
+  [0, 1], [0, 5], [5, 9], [9, 13], [13, 17], [0, 17],
+  [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [7, 8],
+  [9, 10], [10, 11], [11, 12], [13, 14], [14, 15], [15, 16],
+  [17, 18], [18, 19], [19, 20],
+];
+const TIPS = new Set([4, 8, 12, 16, 20]);
 
-gsap.registerPlugin(ScrollTrigger);
+/** Lightweight, WebGL-free animated 21-landmark hand constellation hero visual. */
+function HandConstellationCanvas({
+  fixtureIdx,
+  paused,
+}: {
+  fixtureIdx: number;
+  paused: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const pointerRef = useRef({ x: 0, y: 0 });
+  const idxRef = useRef(fixtureIdx);
+  idxRef.current = fixtureIdx;
 
-function CompanionPortrait({ id }: { id: CompanionId }) {
-  if (id === 'bloom') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 64 64" width="52" height="52">
-        <circle cx="32" cy="36" r="22" fill="#a78bfa" opacity="0.24" />
-        {[0, 60, 120, 180, 240, 300].map((deg) => (
-          <ellipse key={deg} cx="32" cy="49" rx="7" ry="9" fill="#b79eff" transform={`rotate(${deg} 32 42)`} opacity="0.88" />
-        ))}
-        <ellipse cx="32" cy="35" rx="16" ry="18" fill="#faf6ed" />
-        <ellipse cx="32" cy="14" rx="5" ry="7" fill="#c4b5fd" />
-        <circle cx="32" cy="13" r="3" fill="#f5d78e" />
-        <ellipse cx="26" cy="34" rx="2.4" ry="3" fill="#121d18" />
-        <ellipse cx="38" cy="34" rx="2.4" ry="3" fill="#121d18" />
-        <circle cx="27" cy="32.8" r="1" fill="#fff" />
-        <circle cx="39" cy="32.8" r="1" fill="#fff" />
-        <path d="M29 39 Q32 42 35 39" stroke="#3c2f2f" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (id === 'sprout') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 64 64" width="52" height="52">
-        <path d="M32 24 C24 12 12 12 16 24 C20 26 28 26 32 24 Z" fill="#7bb093" />
-        <path d="M32 24 C40 12 52 12 48 24 C44 26 36 26 32 24 Z" fill="#5b9a79" />
-        <ellipse cx="32" cy="38" rx="16" ry="15" fill="#3c8a64" />
-        <ellipse cx="32" cy="43" rx="10" ry="8" fill="#e8f3ec" />
-        <rect x="20" y="45" width="24" height="5" rx="2.5" fill="#e5b963" />
-        <ellipse cx="26" cy="35" rx="2.3" ry="2.8" fill="#121d18" />
-        <ellipse cx="38" cy="35" rx="2.3" ry="2.8" fill="#121d18" />
-        <circle cx="27" cy="33.8" r="0.9" fill="#fff" />
-        <circle cx="39" cy="33.8" r="0.9" fill="#fff" />
-      </svg>
-    );
-  }
-  if (id === 'lumi') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 64 64" width="52" height="52">
-        <ellipse cx="20" cy="28" rx="13" ry="10" fill="#c4b5fd" transform="rotate(-24 20 28)" />
-        <ellipse cx="44" cy="28" rx="13" ry="10" fill="#f5d78e" transform="rotate(24 44 28)" />
-        <ellipse cx="22" cy="41" rx="9" ry="7" fill="#a78bfa" transform="rotate(22 22 41)" />
-        <ellipse cx="42" cy="41" rx="9" ry="7" fill="#e5b963" transform="rotate(-22 42 41)" />
-        <ellipse cx="32" cy="34" rx="8" ry="12" fill="#fef4d4" />
-        <circle cx="29" cy="32" r="1.8" fill="#121d18" />
-        <circle cx="35" cy="32" r="1.8" fill="#121d18" />
-        <circle cx="29.7" cy="31.3" r="0.6" fill="#fff" />
-        <circle cx="35.7" cy="31.3" r="0.6" fill="#fff" />
-      </svg>
-    );
-  }
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    let raf = 0;
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    const particles = Array.from({ length: 42 }).map((_, i) => ({
+      a: i * 1.618 * Math.PI,
+      r: 0.16 + (i % 7) * 0.055,
+      s: 0.18 + (i % 5) * 0.05,
+      col: i % 3 === 0 ? '#22d3ee' : i % 3 === 1 ? '#8b5cf6' : '#c4b5fd',
+    }));
+
+    const draw = (nowMs: number) => {
+      if (canvas.width < 16 || canvas.height < 16) resize();
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const t = paused ? 0 : nowMs / 1000;
+        ctx.clearRect(0, 0, w, h);
+
+        // Soft midnight radial aura positioned right-of-center behind hand constellation
+        const cx = w * 0.72 + pointerRef.current.x * 18 * dpr;
+        const cy = h * 0.52 + pointerRef.current.y * 14 * dpr;
+        const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.52);
+        bgGrad.addColorStop(0, 'rgba(139, 92, 246, 0.24)');
+        bgGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.08)');
+        bgGrad.addColorStop(1, 'rgba(7, 12, 24, 0)');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Flowing vector particles & subtle floral arcs
+        for (const p of particles) {
+          const ang = p.a + t * p.s;
+          const rad = p.r * Math.min(w, h) * 0.72;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang * 0.9) * rad * 0.85;
+          ctx.fillStyle = p.col;
+          ctx.globalAlpha = 0.35 + Math.sin(t * 2 + p.a) * 0.22;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.2 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Subtle animated 21-point hand skeleton from shared fixtures
+        const fixture = sharedFixtures.cases[idxRef.current] ?? sharedFixtures.cases[1];
+        const lms = fixture.landmarks as LandmarkPoint[];
+        const scale = Math.min(w, h) * 0.62;
+        const ox = cx - scale * 0.5;
+        const oy = cy - scale * 0.52 + Math.sin(t * 1.1) * 7 * dpr;
+
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.72)';
+        ctx.lineWidth = 2.4 * dpr;
+        ctx.lineCap = 'round';
+        for (const [a, b] of BONES) {
+          ctx.beginPath();
+          ctx.moveTo(ox + lms[a].x * scale, oy + lms[a].y * scale);
+          ctx.lineTo(ox + lms[b].x * scale, oy + lms[b].y * scale);
+          ctx.stroke();
+        }
+
+        // Glow fingertips with delicate floral ring motif
+        lms.forEach((p, idx) => {
+          const px = ox + p.x * scale;
+          const py = oy + p.y * scale;
+          if (TIPS.has(idx)) {
+            const g = ctx.createRadialGradient(px, py, 2, px, py, 20 * dpr);
+            g.addColorStop(0, 'rgba(34, 211, 238, 0.75)');
+            g.addColorStop(1, 'rgba(34, 211, 238, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(px, py, 20 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            ctx.arc(px, py, 5 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(px, py, 3 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+      raf = requestAnimationFrame(draw);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      pointerRef.current = {
+        x: (e.clientX / window.innerWidth) * 2 - 1,
+        y: (e.clientY / window.innerHeight) * 2 - 1,
+      };
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    draw(performance.now());
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, [paused]);
+
   return (
-    <svg aria-hidden="true" viewBox="0 0 64 64" width="52" height="52">
-      <circle cx="20" cy="40" r="11" fill="#eef2fb" />
-      <circle cx="44" cy="40" r="11" fill="#eef2fb" />
-      <ellipse cx="32" cy="35" rx="17" ry="14" fill="#f4f7fc" />
-      <polygon points="32,12 34.4,18 40,18.4 35.6,22 37,27.5 32,24.4 27,27.5 28.4,22 24,18.4 29.6,18" fill="#e5b963" />
-      <ellipse cx="26" cy="36" rx="2.3" ry="2.8" fill="#121d18" />
-      <ellipse cx="38" cy="36" rx="2.3" ry="2.8" fill="#121d18" />
-      <circle cx="27" cy="34.8" r="0.9" fill="#fff" />
-      <circle cx="39" cy="34.8" r="0.9" fill="#fff" />
-    </svg>
+    <canvas
+      ref={ref}
+      aria-hidden="true"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+    />
   );
 }
 
+const MODULES: Array<{ id: StudioModuleId; icon: typeof Activity; title: string; desc: string }> = [
+  { id: 'vision', icon: Activity, title: 'Vision Studio', desc: 'Mirrored 21-point hand tracking, handedness-corrected L/R IDs, 0–10 fingers, face detection, One Euro jitter readout, calibration & opt-in recorder.' },
+  { id: 'control', icon: Hand, title: 'Gesture Control', desc: 'Touchless pointer sandbox, pinch drag/release, Swipe Left/Right slide deck navigation, plus desktop-exclusive Virtual Mouse safety docs.' },
+  { id: 'creative', icon: Paintbrush, title: 'Creative Studio', desc: 'Full-viewport Air Canvas with Classic, Neon, Floral, Particle & Rainbow brushes, arc-length spacing, 2-frame debounce, undo/redo & PNG export.' },
+  { id: 'ar', icon: Sparkles, title: 'AR Experiences', desc: 'Creative applications of the gesture engine: Flower Fingers, tilt-aligned Floral Crown, Butterflies, Companions & optional 3D Garden.' },
+  { id: 'automation', icon: Workflow, title: 'Automation Lab', desc: 'Disarmed-by-default WHEN → DO rule engine supporting static poses, Pinch, temporal Swipes, conflict checks & JSON schema validation.' },
+  { id: 'intelligence', icon: Cpu, title: 'Intelligence Lab', desc: 'Personalized static pose learning comparing k-NN (k=3) vs Nearest-Centroid with negative evaluation, unknown rejection & sequence replay.' },
+];
+
 export function LandingPage() {
   const setRoute = useFloraStore((s) => s.setRoute);
-  const setPrimaryMode = useFloraStore((s) => s.setPrimaryMode);
-  const setMagicEffect = useFloraStore((s) => s.setMagicEffect);
-  const setSelectedCompanion = useFloraStore((s) => s.setSelectedCompanion);
+  const setActiveModule = useFloraStore((s) => s.setActiveModule);
   const motionPaused = useFloraStore((s) => s.motionPaused);
   const setMotionPaused = useFloraStore((s) => s.setMotionPaused);
-
-  const rootRef = useRef<HTMLDivElement>(null);
-  const scrollProgressRef = useRef(0);
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const [previewState, setPreviewState] = useState<CharacterAnimState>('wave');
+  const [demoIdx, setDemoIdx] = useState(1); // Open Palm
   const [isReducedMotion, setIsReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -108,55 +187,21 @@ export function LandingPage() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const st = ScrollTrigger.create({
-      trigger: el,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: 0.3,
-      onUpdate: (self) => {
-        scrollProgressRef.current = self.progress;
-      },
-    });
-    let ctx: gsap.Context | undefined;
-    if (!isReducedMotion && !motionPaused) {
-      ctx = gsap.context(() => {
-        gsap.from('.fv-hero-stagger', {
-          y: 14,
-          duration: 0.6,
-          stagger: 0.06,
-          ease: 'power2.out',
-          clearProps: 'transform',
-        });
-      }, el);
-    }
-    return () => {
-      st.kill();
-      ctx?.revert();
-    };
-  }, [isReducedMotion, motionPaused]);
-
-  const enter = (mode: PrimaryMode = 'magic', effect?: MagicEffectId) => {
-    if (effect) setMagicEffect(effect);
-    setPrimaryMode(mode);
+  const launch = (mod: StudioModuleId = 'vision') => {
+    setActiveModule(mod);
     setRoute('studio');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const activeFixture = sharedFixtures.cases[demoIdx];
+  const classified = classifyGesture(
+    activeFixture.landmarks as LandmarkPoint[],
+    activeFixture.handedness as Handedness,
+  );
+
   return (
-    <div
-      ref={rootRef}
-      style={{ position: 'relative', minHeight: '100vh', background: 'var(--fv-midnight)' }}
-      onPointerMove={(e) => {
-        pointerRef.current = {
-          x: (e.clientX / window.innerWidth) * 2 - 1,
-          y: (e.clientY / window.innerHeight) * 2 - 1,
-        };
-      }}
-    >
-      {/* Clean Minimal Top Bar with subtle frosted dark backing so white links stay crisp on ivory sections */}
+    <div style={{ minHeight: '100vh', background: 'var(--fv-bg)', color: 'var(--fv-text)' }}>
+      {/* Compact Header */}
       <header
         style={{
           position: 'fixed',
@@ -164,287 +209,196 @@ export function LandingPage() {
           left: 0,
           right: 0,
           zIndex: 40,
+          height: 58,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
-          padding: '10px clamp(16px, 4vw, 48px)',
-          background: 'rgba(7, 20, 16, 0.72)',
+          padding: '0 clamp(16px, 4vw, 48px)',
+          background: 'rgba(7, 12, 24, 0.85)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid rgba(250, 246, 237, 0.1)',
+          borderBottom: '1px solid var(--fv-border)',
         }}
       >
-        <a href="#awakening" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: 'var(--fv-ivory)', textDecoration: 'none' }}>
-          <img src="./icons/floravision-logo.svg" alt="FloraVision AI" width="32" height="32" />
-          <span className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700 }}>FloraVision</span>
+        <a href="#hero" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: 'var(--fv-text)', textDecoration: 'none' }}>
+          <img src="./icons/floravision-logo.svg" alt="FloraVision AI" width="26" height="26" />
+          <span style={{ fontWeight: 700, fontSize: '1.02rem' }}>FloraVision AI</span>
         </a>
-        <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <a href="#bloom" className="fv-btn fv-btn-ghost-light">Bloom</a>
-          <a href="#magic" className="fv-btn fv-btn-ghost-light">Magic</a>
-          <a href="#technology" className="fv-btn fv-btn-ghost-light">Tech</a>
+        <nav aria-label="Primary" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <a href="#demo" className="fv-btn fv-btn-ghost">Demo</a>
+          <a href="#capabilities" className="fv-btn fv-btn-ghost">Modules</a>
+          <a href="#architecture" className="fv-btn fv-btn-ghost">Architecture</a>
           <button
             type="button"
-            className="fv-btn fv-btn-outline-light"
-            style={{ minBlockSize: 36, padding: '5px 12px' }}
-            onClick={() => setMotionPaused(!motionPaused)}
+            className="fv-btn fv-btn-outline"
+            style={{ minBlockSize: 32, padding: '0 9px' }}
             aria-label={motionPaused ? 'Play motion' : 'Pause motion'}
+            onClick={() => setMotionPaused(!motionPaused)}
           >
-            {motionPaused ? <Play size={14} /> : <Pause size={14} />}
+            {motionPaused ? <Play size={13} /> : <Pause size={13} />}
           </button>
-          <button type="button" className="fv-btn fv-btn-gold" style={{ minBlockSize: 38, padding: '6px 16px' }} onClick={() => enter('magic')}>
-            Enter the World
+          <button type="button" className="fv-btn fv-btn-primary" style={{ minBlockSize: 34 }} onClick={() => launch('vision')}>
+            Launch Studio
           </button>
         </nav>
       </header>
 
       <main id="main-content">
-        {/* SECTION 1 — Awakening (Full-Screen Midnight Forest 3D Hero) */}
-        <section id="awakening" style={{ position: 'relative', minHeight: '100vh', display: 'flex', alignItems: 'center', background: '#091a14', overflow: 'hidden' }}>
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
-            <Suspense fallback={<BotanicalStaticFallback />}>
-              <LandingScene
-                scrollProgressRef={scrollProgressRef}
-                pointerRef={pointerRef}
-                paused={motionPaused || isReducedMotion}
-                previewCompanionState={previewState}
-              />
-            </Suspense>
-          </div>
-          {/* Subtle readability vignette ONLY behind text column */}
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(7,20,16,0.82) 0%, rgba(7,20,16,0.42) 45%, rgba(7,20,16,0) 78%)', pointerEvents: 'none' }} />
-
-          <div className="fv-land-inner" style={{ padding: '110px clamp(20px, 5vw, 72px) 60px' }}>
-            <div style={{ maxWidth: 560, color: 'var(--fv-ivory)' }}>
-              <span className="fv-kicker fv-hero-stagger" style={{ color: 'var(--fv-gold)' }}>
-                Beyond Touch • Beyond Imagination
-              </span>
-              <h1
-                tabIndex={-1}
-                className="fv-hero-stagger"
-                style={{ fontSize: 'clamp(2.8rem, 6vw, 4.9rem)', fontWeight: 700, marginBottom: 20, color: '#faf6ed' }}
-              >
-                Turn your hands into magic.
-              </h1>
-              <p className="fv-hero-stagger" style={{ fontSize: 'clamp(1.05rem, 1.8vw, 1.25rem)', color: 'rgba(250,246,237,0.86)', marginBottom: 30, lineHeight: 1.55 }}>
-                A living digital world that responds to your gestures, creativity and imagination.
-              </p>
-              <div className="fv-hero-stagger" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-                <button type="button" className="fv-btn fv-btn-gold" style={{ padding: '12px 26px', fontSize: '1rem' }} onClick={() => enter('magic')}>
-                  Enter the World <ArrowRight size={18} />
-                </button>
-                <button type="button" className="fv-btn fv-btn-outline-light" onClick={() => enter('explore')}>
-                  Try Demo Mode
-                </button>
-                <button type="button" className="fv-btn fv-btn-ghost-light" onClick={() => enter('magic')}>
-                  Skip Intro
-                </button>
-              </div>
-              <p style={{ marginTop: 22, fontSize: '0.84rem', color: 'rgba(250,246,237,0.72)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                <ShieldCheck size={16} color="#7bb093" />
-                Runs locally on your device — no camera needed to explore, zero uploads.
-              </p>
+        {/* 1. HERO */}
+        <section
+          id="hero"
+          style={{
+            position: 'relative',
+            minHeight: '92vh',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '88px clamp(18px, 4vw, 56px) 56px',
+            overflow: 'hidden',
+          }}
+        >
+          <HandConstellationCanvas fixtureIdx={demoIdx} paused={motionPaused || isReducedMotion} />
+          <div style={{ position: 'relative', zIndex: 2, maxWidth: 640 }}>
+            <span className="fv-kicker">Intelligent Touchless Interaction Platform</span>
+            <h1 style={{ fontSize: 'clamp(2.5rem, 5.4vw, 4.25rem)', fontWeight: 800, marginBottom: 18 }}>
+              Control the digital world. Without touching it.
+            </h1>
+            <p style={{ fontSize: 'clamp(1rem, 1.5vw, 1.15rem)', color: 'var(--fv-text-secondary)', marginBottom: 28, maxWidth: 560, lineHeight: 1.6 }}>
+              Real-time computer vision, intelligent gesture recognition and creative interaction — processed directly on your device with zero cloud uploads.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
+              <button type="button" className="fv-btn fv-btn-cyan" style={{ minBlockSize: 42, padding: '0 22px', fontSize: '0.94rem' }} onClick={() => launch('vision')}>
+                Launch Studio <ArrowRight size={16} />
+              </button>
+              <a href="#architecture" className="fv-btn fv-btn-outline" style={{ minBlockSize: 42, padding: '0 20px', fontSize: '0.92rem' }}>
+                Explore Technology
+              </a>
             </div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <ShieldCheck size={15} color="#10b981" />
+              On-device MediaPipe Tasks inference • No login • Camera requested only inside Studio
+            </p>
           </div>
         </section>
 
-        {/* SECTION 2 — Meet Bloom (Deep Moss Clearing) */}
-        <section id="bloom" className="fv-land-section" style={{ background: 'linear-gradient(180deg, #091a14 0%, #16382b 100%)', color: 'var(--fv-ivory)' }}>
-          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 40, alignItems: 'center' }}>
+        {/* 2. INTERACTIVE GESTURE DEMONSTRATION (Deterministic Fixture Playback) */}
+        <section id="demo" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 28, alignItems: 'center' }}>
             <div>
-              <span className="fv-kicker" style={{ color: 'var(--fv-lavender)' }}>02 • Meet Your Companions</span>
-              <h2 style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.3rem)', marginBottom: 16 }}>
-                Bloom, Sprout, Lumi &amp; Nimbus.
+              <span className="fv-kicker">Interactive Demo • Shared Fixture Contract</span>
+              <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 12 }}>
+                Deterministic gesture classification — live in your browser.
               </h2>
-              <p style={{ color: 'rgba(250,246,237,0.82)', fontSize: '1.05rem', marginBottom: 24 }}>
-                Four original procedural characters sculpted with expressive eyes, natural breathing, blinking, and playful animation states that follow your hand in Magic or wander the Living Garden.
+              <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 18 }}>
+                Click any normalized 21-point landmark fixture from <code>shared/test-fixtures/landmark-fixtures.json</code> to run the exact classifier shared semantically with Python Studio.
               </p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
-                {(['wave', 'jump', 'dance', 'celebrate', 'sleep'] as CharacterAnimState[]).map((st) => (
-                  <button key={st} type="button" onClick={() => setPreviewState(st)} className={`fv-btn ${previewState === st ? 'fv-btn-violet' : 'fv-btn-outline-light'}`} style={{ minBlockSize: 34, padding: '5px 14px', fontSize: '0.84rem' }}>
-                    {st.charAt(0).toUpperCase() + st.slice(1)}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {sharedFixtures.cases.map((c, idx) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    className={`fv-btn ${demoIdx === idx ? 'fv-btn-primary' : 'fv-btn-outline'}`}
+                    style={{ minBlockSize: 32, fontSize: '0.8rem' }}
+                    onClick={() => setDemoIdx(idx)}
+                  >
+                    {GESTURE_EMOJIS[c.expectedGesture as keyof typeof GESTURE_EMOJIS]} {c.expectedGesture} ({c.handedness})
                   </button>
                 ))}
               </div>
-              <button type="button" className="fv-btn fv-btn-gold" onClick={() => enter('magic', 'companions')}>
-                Meet Them Live <ArrowRight size={16} />
-              </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 }}>
-              {(Object.keys(COMPANIONS) as CompanionId[]).map((id) => {
-                const c = COMPANIONS[id];
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCompanion(id);
-                      enter('explore');
-                    }}
-                    style={{
-                      textAlign: 'left',
-                      padding: 20,
-                      borderRadius: 20,
-                      background: 'rgba(250,246,237,0.08)',
-                      border: '1px solid rgba(250,246,237,0.16)',
-                      color: 'var(--fv-ivory)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ marginBottom: 10 }}>
-                      <CompanionPortrait id={id} />
-                    </div>
-                    <div className="font-display" style={{ fontSize: '1.3rem', fontWeight: 700 }}>{c.name}</div>
-                    <div style={{ fontSize: '0.82rem', color: 'rgba(250,246,237,0.72)' }}>{c.tagline}</div>
-                  </button>
-                );
-              })}
+            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="fv-badge fv-badge-violet">SYNTHETIC FIXTURE</span>
+                <span className="fv-mono" style={{ fontSize: '0.78rem', color: 'var(--fv-cyan)' }}>{activeFixture.name}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+                <span style={{ fontSize: '2.2rem' }}>{GESTURE_EMOJIS[classified]}</span>
+                <div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{classified}</div>
+                  <div className="fv-mono" style={{ fontSize: '0.76rem', color: 'var(--fv-text-muted)' }}>
+                    handedness={activeFixture.handedness} • landmarks=21 • expected={activeFixture.expectedGesture}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 3 — Discover Your Magic (Twilight Violet) */}
-        <section id="magic" className="fv-land-section" style={{ background: 'linear-gradient(180deg, #16382b 0%, #241942 100%)', color: 'var(--fv-ivory)' }}>
+        {/* 3. CORE PRODUCT CAPABILITIES (6 Modules) */}
+        <section id="capabilities" className="fv-land-section">
           <div className="fv-land-inner">
-            <span className="fv-kicker" style={{ color: 'var(--fv-gold)' }}>03 • Magic Mode</span>
-            <h2 style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.4rem)', marginBottom: 14, maxWidth: 680 }}>
-              Open your camera. Pick an effect. Watch it come alive.
+            <span className="fv-kicker">Six Coherent Modules</span>
+            <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 24 }}>
+              Built as an interaction platform, not a gimmick.
             </h2>
-            <p style={{ color: 'rgba(250,246,237,0.8)', maxWidth: 600, marginBottom: 30, fontSize: '1.04rem' }}>
-              Seven camera-first overlays inspired by our original desktop studio — rendered directly over your mirrored webcam feed (or interactive preview without a camera).
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
-              {([
-                { id: 'flowers', icon: Flower2, title: 'Fingertip Flowers', desc: 'Six-petal blossoms bloom strictly on raised fingers.' },
-                { id: 'butterflies', icon: Sparkles, title: 'Butterflies', desc: 'Open your palm to summon shimmering flight paths.' },
-                { id: 'crown', icon: Crown, title: 'Floral Crown', desc: 'Tilt-aligned golden crown anchored above your forehead.' },
-                { id: 'companions', icon: Compass, title: 'Companion Follow', desc: 'Bloom & friends hover playfully beside your hand.' },
-              ] as const).map(({ id, icon: Icon, title, desc }) => (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
+              {MODULES.map(({ id, icon: Icon, title, desc }) => (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => enter('magic', id)}
-                  style={{
-                    textAlign: 'left',
-                    padding: 24,
-                    borderRadius: 20,
-                    background: 'rgba(250,246,237,0.08)',
-                    border: '1px solid rgba(183,158,255,0.28)',
-                    color: '#faf6ed',
-                    cursor: 'pointer',
-                    display: 'grid',
-                    gap: 10,
-                  }}
+                  onClick={() => launch(id)}
+                  className="fv-panel"
+                  style={{ padding: 20, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 8, alignContent: 'start' }}
                 >
-                  <Icon size={26} color="#e5b963" />
-                  <span className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{title}</span>
-                  <span style={{ fontSize: '0.88rem', color: 'rgba(250,246,237,0.75)' }}>{desc}</span>
+                  <Icon size={22} color="#22d3ee" />
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--fv-text)' }}>{title}</div>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-muted)', lineHeight: 1.5 }}>{desc}</p>
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SECTION 4 — Create Without Touching (Warm Plum-Rose) */}
-        <section className="fv-land-section" style={{ background: 'linear-gradient(180deg, #241942 0%, #5c3342 100%)', color: 'var(--fv-ivory)', minHeight: '76vh' }}>
-          <div className="fv-land-inner" style={{ display: 'flex', flexWrap: 'wrap', gap: 40, alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ maxWidth: 560 }}>
-              <span className="fv-kicker" style={{ color: '#f9dce7' }}>04 • Create Mode</span>
-              <h2 style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', marginBottom: 16 }}>
-                Paint with flowers, neon &amp; starlight.
-              </h2>
-              <p style={{ fontSize: '1.05rem', color: 'rgba(250,246,237,0.84)', marginBottom: 24 }}>
-                A full-size Air Canvas with optional live webcam backdrop, smooth arc-length floral brush spacing, undo/redo, clear confirmation, and transparent PNG export.
-              </p>
-              <button type="button" className="fv-btn fv-btn-gold" onClick={() => enter('create')}>
-                <Paintbrush size={17} /> Open Air Canvas
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', maxWidth: 420 }}>
-              {['Floral', 'Neon', 'Particle', 'Rainbow', 'Classic'].map((b) => (
-                <span key={b} style={{ padding: '12px 22px', borderRadius: 999, background: 'rgba(250,246,237,0.14)', border: '1px solid rgba(250,246,237,0.28)', fontWeight: 600 }}>
-                  {b} Brush
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Soft curved transition from Plum-Rose to Sunlit Sage */}
-        <div aria-hidden="true" style={{ background: '#5c3342', lineHeight: 0 }}>
-          <svg viewBox="0 0 1440 64" width="100%" height="64" preserveAspectRatio="none" style={{ display: 'block' }}>
-            <path d="M0,20 C360,72 1080,-12 1440,36 L1440,64 L0,64 Z" fill="#e5eee6" />
-          </svg>
-        </div>
-
-        {/* SECTION 5 — Explore Living Worlds (Sunlit Botanical Sage) */}
-        <section className="fv-land-section" style={{ background: 'linear-gradient(180deg, #e5eee6 0%, #faf6ed 100%)', color: 'var(--fv-ink)', minHeight: '76vh' }}>
-          <div className="fv-land-inner" style={{ maxWidth: 760 }}>
-            <span className="fv-kicker" style={{ color: 'var(--fv-botanical)' }}>05 • Explore Mode</span>
-            <h2 style={{ fontSize: 'clamp(2.2rem, 4vw, 3.2rem)', marginBottom: 16 }}>
-              A living garden that remembers your touch.
-            </h2>
-            <p style={{ fontSize: '1.06rem', color: 'var(--fv-ink-soft)', marginBottom: 26 }}>
-              Rolling moss terrain, cobblestone pathway, reflective lily pond, carved warm lantern, swaying grass tufts, butterflies, and persistent blooms saved locally in your browser.
-            </p>
-            <button type="button" className="fv-btn fv-btn-primary" onClick={() => enter('explore')}>
-              <Compass size={17} /> Explore the Garden
-            </button>
-          </div>
-        </section>
-
-        {/* SECTION 6 — Technology Behind the Experience (Warm Ivory) */}
-        <section id="technology" className="fv-land-section" style={{ background: 'var(--fv-ivory)', color: 'var(--fv-ink)', minHeight: '76vh' }}>
+        {/* 4. ENGINEERING ARCHITECTURE */}
+        <section id="architecture" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
           <div className="fv-land-inner">
-            <span className="fv-kicker" style={{ color: 'var(--fv-violet)' }}>06 • Engineering Foundation</span>
-            <h2 style={{ fontSize: 'clamp(2rem, 3.6vw, 3rem)', marginBottom: 24 }}>
-              Playful on the surface. Rigorous underneath.
+            <span className="fv-kicker">Signal Processing Pipeline</span>
+            <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 20 }}>
+              Every stage engineered for real webcam behavior.
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginBottom: 20 }}>
               {[
-                { num: '100% Local', desc: 'On-device MediaPipe Tasks inference — frames never leave your browser or PC.' },
-                { num: '155 Tests', desc: 'Desktop Python regression suite verified with shared cross-language fixtures.' },
-                { num: '17.9×', desc: 'Measured desktop flower ROI optimization (52.86 ms → 2.95 ms).' },
-                { num: 'Two Editions', desc: 'Web app (Three.js + R3F) + Windows Python app (PySide6 + Safe Virtual Mouse).' },
-              ].map((stat) => (
-                <div key={stat.num} style={{ padding: 22, borderRadius: 18, background: 'var(--fv-cream)', border: '1px solid var(--fv-border)' }}>
-                  <div className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700, marginBottom: 6 }}>{stat.num}</div>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--fv-ink-soft)' }}>{stat.desc}</p>
+                ['1. Camera', 'Mirrored selfie frame + explicit dims'],
+                ['2. Handedness Fix', 'Swap L↔R on un-mirrored video'],
+                ['3. One Euro Filter', 'Adaptive jitter suppression'],
+                ['4. Calibration', 'Optional palm-scale thresholds'],
+                ['5. Temporal FSM', 'Swipes + enter/hold/exit hysteresis'],
+                ['6. Safe Dispatch', 'Release-gated, allowlisted actions'],
+              ].map(([step, note]) => (
+                <div key={step} className="fv-panel" style={{ padding: 12 }}>
+                  <div className="fv-mono" style={{ fontSize: '0.74rem', color: 'var(--fv-cyan)', fontWeight: 700, marginBottom: 4 }}>{step}</div>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--fv-text-secondary)' }}>{note}</p>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: '0.9rem', color: 'var(--fv-ink-muted)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Laptop size={16} /> Native Windows Desktop Edition includes OS Virtual Mouse (Disarmed + Dry-Run default, Failsafe enforced): <code className="fv-mono">.\.venv\Scripts\python.exe main.py</code>
-            </p>
           </div>
         </section>
 
-        {/* Soft curved transition from Ivory to Midnight Dusk Portal */}
-        <div aria-hidden="true" style={{ background: '#faf6ed', lineHeight: 0 }}>
-          <svg viewBox="0 0 1440 64" width="100%" height="64" preserveAspectRatio="none" style={{ display: 'block' }}>
-            <path d="M0,36 C480,-10 960,74 1440,18 L1440,64 L0,64 Z" fill="#0e241d" />
-          </svg>
-        </div>
-
-        {/* SECTION 7 — Enter FloraVision (Golden Dusk Portal) */}
-        <section style={{ padding: '92px clamp(20px, 5vw, 72px)', background: 'linear-gradient(135deg, #0e241d 0%, #241942 100%)', color: 'var(--fv-ivory)', textAlign: 'center' }}>
-          <div className="fv-land-inner" style={{ maxWidth: 640 }}>
-            <span className="fv-kicker" style={{ color: 'var(--fv-gold)' }}>07 • Ready?</span>
-            <h2 style={{ fontSize: 'clamp(2.2rem, 4.4vw, 3.4rem)', marginBottom: 16 }}>
-              Your hands are the only controller you need.
-            </h2>
-            <p style={{ color: 'rgba(250,246,237,0.8)', marginBottom: 28 }}>
-              Start in camera-free preview anytime, or turn on your webcam for real-time magic.
-            </p>
-            <button type="button" className="fv-btn fv-btn-gold" style={{ padding: '14px 32px', fontSize: '1.05rem' }} onClick={() => enter('magic')}>
-              Enter FloraVision <ArrowRight size={18} />
-            </button>
-            <footer style={{ marginTop: 48, fontSize: '0.84rem', color: 'rgba(250,246,237,0.6)' }}>
-              FloraVision AI 4.0 • Beyond Touch. Beyond Imagination.
-            </footer>
+        {/* 5. PRIVACY, EDITIONS & GITHUB */}
+        <section className="fv-land-section">
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
+            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 8 }}>
+              <Lock size={20} color="#10b981" />
+              <h3 style={{ fontSize: '1.08rem' }}>Privacy-First On-Device</h3>
+              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
+                Zero frame uploads, zero accounts, zero tracking scripts. Opt-in landmark recordings store normalized coordinates only — never raw webcam video.
+              </p>
+            </div>
+            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 8 }}>
+              <Laptop size={20} color="#c4b5fd" />
+              <h3 style={{ fontSize: '1.08rem' }}>Desktop + Web Editions</h3>
+              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
+                <strong>Web Studio:</strong> React 19 + TypeScript + MediaPipe WASM + Three.js.<br />
+                <strong>Desktop Studio (Windows):</strong> Python + PySide6 + OpenCV + Safe Virtual Mouse (<code>.\launch_flora.bat</code>).
+              </p>
+            </div>
           </div>
         </section>
       </main>
+
+      <footer style={{ borderTop: '1px solid var(--fv-border)', padding: '24px clamp(18px, 4vw, 56px)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: '0.8rem', color: 'var(--fv-text-muted)' }}>
+        <span>FloraVision AI 5.0 • Intelligent Touchless Interaction Platform</span>
+        <span>Cross-language contracts • Local inference • Open-source license pending owner decision</span>
+      </footer>
     </div>
   );
 }

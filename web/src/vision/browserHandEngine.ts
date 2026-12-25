@@ -2,22 +2,20 @@ import {
   classifyGestureFromStates,
   countRaisedFingers,
   getFingerStates,
-  type Handedness,
   type LandmarkPoint,
   type StaticGesture,
   type TrackedHand,
 } from '../gestures/types';
 import { HandIdentityTracker } from './handIdentity';
 import type { CameraLifecycleState } from './cameraState';
+import {
+  mirrorFaceDetectionToSelfie,
+  mirrorHandToSelfie,
+  type MirroredFaceBox,
+} from './coordinateMapping';
+import { computeRmsJitter, HandLandmarkSmoother } from './oneEuroFilter';
 
-export interface FaceDetectionBox {
-  xMin: number;
-  yMin: number;
-  width: number;
-  height: number;
-  tiltDegrees: number;
-  score: number;
-}
+export type FaceDetectionBox = MirroredFaceBox;
 
 export interface VisionFrameSnapshot {
   source: 'live' | 'synthetic' | 'none';
@@ -26,6 +24,10 @@ export interface VisionFrameSnapshot {
   totalFingers: number;
   primaryGesture: StaticGesture;
   inferenceLatencyMs: number | null;
+  inferenceFps: number | null;
+  landmarkJitter: number | null;
+  videoWidth: number;
+  videoHeight: number;
   activeDelegate: 'GPU' | 'CPU' | 'N/A';
   activeModel: string;
   cameraResolution: string;
@@ -79,7 +81,13 @@ export class BrowserHandEngine {
   private lastInferAtMs = 0;
   private droppedFrames = 0;
   private activeDelegate: 'GPU' | 'CPU' | 'N/A' = 'N/A';
+  private smoothingEnabled = true;
+  private inferWindowStart = 0;
+  private inferWindowCount = 0;
+  private lastInferFps: number | null = null;
+  private tipTrail: Array<{ x: number; y: number }> = [];
   private readonly identityTracker = new HandIdentityTracker();
+  private readonly landmarkSmoother = new HandLandmarkSmoother();
   private readonly targetIntervalMs: number;
 
   constructor(private readonly opts: BrowserHandEngineOptions) {
@@ -92,6 +100,11 @@ export class BrowserHandEngine {
 
   getStream(): MediaStream | null {
     return this.stream;
+  }
+
+  setSmoothingEnabled(enabled: boolean): void {
+    this.smoothingEnabled = enabled;
+    if (!enabled) this.landmarkSmoother.reset();
   }
 
   setFaceDetectionEnabled(enabled: boolean): void {
@@ -228,6 +241,11 @@ export class BrowserHandEngine {
     this.lastTimestampMs = 0;
     this.droppedFrames = 0;
     this.identityTracker.reset();
+    this.landmarkSmoother.reset();
+    this.tipTrail = [];
+    this.inferWindowStart = performance.now();
+    this.inferWindowCount = 0;
+    this.lastInferFps = null;
     this.opts.onStreamChange?.(stream);
     this.opts.onStateChange('active');
 
@@ -264,14 +282,37 @@ export class BrowserHandEngine {
         const t0 = performance.now();
         try {
           const result = this.landmarker.detectForVideo(this.videoEl, ts);
+          // Root Cause Fix (v5.0): Mirror X *AND* flip MediaPipe's selfie-assumed handedness
           const rawHands = (result.landmarks ?? []).map((lms, idx) => {
             const cat = result.handednesses?.[idx]?.[0];
-            const mirrored = lms.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z }));
-            const label = (cat?.categoryName ?? cat?.displayName ?? 'Unknown') as Handedness;
-            return { handedness: label, confidence: cat?.score ?? 1, landmarks: mirrored };
+            const mirrored = mirrorHandToSelfie(lms, cat?.categoryName ?? cat?.displayName, true);
+            return {
+              handedness: mirrored.handedness,
+              confidence: cat?.score ?? 1,
+              landmarks: mirrored.landmarks,
+            };
           });
 
-          const hands = this.identityTracker.assign(rawHands);
+          const assigned = this.identityTracker.assign(rawHands);
+          const activeIds = new Set(assigned.map((h) => h.trackId));
+          this.landmarkSmoother.prune(activeIds);
+
+          const hands: TrackedHand[] = this.smoothingEnabled
+            ? assigned.map((h) => ({
+                ...h,
+                landmarks: this.landmarkSmoother.smooth(h.trackId, h.landmarks, ts),
+              }))
+            : assigned;
+
+          if (hands.length && hands[0].landmarks[8]) {
+            const tip = hands[0].landmarks[8];
+            this.tipTrail.push({ x: tip.x, y: tip.y });
+            if (this.tipTrail.length > 20) this.tipTrail.shift();
+          } else {
+            this.tipTrail = [];
+          }
+          const jitter = this.tipTrail.length >= 4 ? computeRmsJitter(this.tipTrail) : null;
+
           let totalFingers = 0;
           let primaryGesture: StaticGesture = 'Unknown';
           for (const h of hands) {
@@ -284,27 +325,16 @@ export class BrowserHandEngine {
           if (this.faceDetectEnabled && this.faceDetector) {
             const fRes = this.faceDetector.detectForVideo(this.videoEl, ts);
             faces = (fRes.detections ?? [])
-              .filter((d) => d.boundingBox)
-              .map((d) => {
-                const b = d.boundingBox!;
-                const xMin = 1 - (b.originX + b.width) / vw; // mirrored X
-                const yMin = b.originY / vh;
-                let tiltDegrees = 0;
-                if (d.keypoints && d.keypoints.length >= 2) {
-                  const p0 = { x: 1 - d.keypoints[0].x, y: d.keypoints[0].y };
-                  const p1 = { x: 1 - d.keypoints[1].x, y: d.keypoints[1].y };
-                  const [le, re] = p0.x <= p1.x ? [p0, p1] : [p1, p0];
-                  tiltDegrees = Math.max(-35, Math.min(35, (Math.atan2(re.y - le.y, re.x - le.x) * 180) / Math.PI));
-                }
-                return {
-                  xMin,
-                  yMin,
-                  width: b.width / vw,
-                  height: b.height / vh,
-                  tiltDegrees,
-                  score: d.categories?.[0]?.score ?? 1,
-                };
-              });
+              .map((d) => mirrorFaceDetectionToSelfie(d, vw, vh, true))
+              .filter((f): f is FaceDetectionBox => f !== null);
+          }
+
+          this.inferWindowCount += 1;
+          const winNow = performance.now();
+          if (winNow - this.inferWindowStart >= 750) {
+            this.lastInferFps = (this.inferWindowCount * 1000) / Math.max(1, winNow - this.inferWindowStart);
+            this.inferWindowCount = 0;
+            this.inferWindowStart = winNow;
           }
 
           const latencyMs = performance.now() - t0;
@@ -315,6 +345,10 @@ export class BrowserHandEngine {
             totalFingers,
             primaryGesture,
             inferenceLatencyMs: latencyMs,
+            inferenceFps: this.lastInferFps,
+            landmarkJitter: jitter,
+            videoWidth: vw,
+            videoHeight: vh,
             activeDelegate: this.activeDelegate,
             activeModel: this.faceDetectEnabled && this.faceDetector
               ? 'hand_landmarker.task + blaze_face'
@@ -352,6 +386,8 @@ export class BrowserHandEngine {
     }
     this.opts.onStreamChange?.(null);
     this.identityTracker.reset();
+    this.landmarkSmoother.reset();
+    this.tipTrail = [];
   }
 
   stopCamera(): void {
@@ -367,6 +403,10 @@ export class BrowserHandEngine {
       totalFingers: 0,
       primaryGesture: 'Unknown',
       inferenceLatencyMs: null,
+      inferenceFps: null,
+      landmarkJitter: null,
+      videoWidth: 0,
+      videoHeight: 0,
       activeDelegate: this.activeDelegate,
       activeModel: this.landmarker ? 'hand_landmarker.task (idle)' : 'Not loaded',
       cameraResolution: 'N/A',

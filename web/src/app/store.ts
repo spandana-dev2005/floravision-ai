@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { CharacterAnimState, CompanionId } from '../characters/stateMachine';
+import { DEFAULT_CALIBRATION, type CalibrationProfile } from '../gestures/calibration';
 import type { CustomGestureProfile } from '../gestures/customGestureTrainer';
+import type { LandmarkRecording } from '../gestures/landmarkRecorder';
 import type { StaticGesture, TrackedHand } from '../gestures/types';
 import {
   DEFAULT_RULES,
@@ -8,21 +10,26 @@ import {
   type SafeActionId,
 } from '../interaction/ruleEngine';
 import { clearAllLocalData, idbGet, idbSet } from '../storage/localDb';
-import type { CameraLifecycleState } from '../vision/cameraState';
 import type { FaceDetectionBox } from '../vision/browserHandEngine';
+import type { CameraLifecycleState } from '../vision/cameraState';
 
 export type AppRoute = 'landing' | 'studio';
-export type PrimaryMode = 'magic' | 'create' | 'explore' | 'advanced';
-export type AdvancedTab = 'rules' | 'trainer' | 'inspector';
 
-export type MagicEffectId =
+export type StudioModuleId =
+  | 'vision'
+  | 'control'
+  | 'creative'
+  | 'ar'
+  | 'automation'
+  | 'intelligence';
+
+export type ArSubMode =
   | 'flowers'
+  | 'crown'
   | 'butterflies'
   | 'stars'
   | 'companions'
-  | 'crown'
-  | 'skeleton'
-  | 'fingers';
+  | 'garden';
 
 export type FlowerSpecies = 'lotus' | 'tulip' | 'blossom' | 'fern';
 
@@ -54,10 +61,13 @@ export interface DeveloperMetrics {
   faceCount: number;
   landmarkCount: number;
   gestureState: StaticGesture | 'Pinch' | 'None';
+  lastTemporalGesture: string | null;
   trackIds: number[];
   inferenceLatencyMs: number | null;
+  inferenceFps: number | null;
   renderLatencyMs: number | null;
   fps: number | null;
+  landmarkJitter: number | null;
   droppedFrames: number;
   particleCount: number;
 }
@@ -65,43 +75,49 @@ export interface DeveloperMetrics {
 export const MAX_GARDEN_FLOWERS = 40;
 
 const SPECIES_COLORS: Record<FlowerSpecies, string[]> = {
-  lotus: ['#b79eff', '#d4c3ff', '#e7c8ea'],
-  tulip: ['#d98982', '#e8a898', '#e5b963'],
-  blossom: ['#f2c4d4', '#f9dce7', '#faf6ed'],
-  fern: ['#5e9b79', '#7bb093', '#3e775a'],
+  lotus: ['#a78bfa', '#c4b5fd', '#e0d4ff'],
+  tulip: ['#f472b6', '#fb7185', '#fbbf24'],
+  blossom: ['#f9a8d4', '#e9d5ff', '#f1f5f9'],
+  fern: ['#34d399', '#6ee7b7', '#10b981'],
 };
 
 export function createStarterGarden(): GardenFlower[] {
   return [
-    { id: 'f-starter-1', species: 'lotus', x: 1.45, z: 0.72, scale: 1.05, bloomProgress: 0.96, hue: '#b79eff', createdAtMs: 1 },
-    { id: 'f-starter-2', species: 'tulip', x: -0.25, z: -1.35, scale: 1.0, bloomProgress: 0.92, hue: '#d98982', createdAtMs: 2 },
-    { id: 'f-starter-3', species: 'blossom', x: 1.85, z: -0.65, scale: 0.95, bloomProgress: 0.9, hue: '#f2c4d4', createdAtMs: 3 },
-    { id: 'f-starter-4', species: 'fern', x: -2.05, z: 0.85, scale: 1.12, bloomProgress: 1.0, hue: '#5e9b79', createdAtMs: 4 },
-    { id: 'f-starter-5', species: 'tulip', x: 0.85, z: 1.55, scale: 0.88, bloomProgress: 0.85, hue: '#e5b963', createdAtMs: 5 },
-    { id: 'f-starter-6', species: 'lotus', x: -0.95, z: 1.45, scale: 0.84, bloomProgress: 0.78, hue: '#d4c3ff', createdAtMs: 6 },
+    { id: 'f-starter-1', species: 'lotus', x: 1.45, z: 0.72, scale: 1.05, bloomProgress: 0.96, hue: '#a78bfa', createdAtMs: 1 },
+    { id: 'f-starter-2', species: 'tulip', x: -0.25, z: -1.35, scale: 1.0, bloomProgress: 0.92, hue: '#fb7185', createdAtMs: 2 },
+    { id: 'f-starter-3', species: 'blossom', x: 1.85, z: -0.65, scale: 0.95, bloomProgress: 0.9, hue: '#f9a8d4', createdAtMs: 3 },
+    { id: 'f-starter-4', species: 'fern', x: -2.05, z: 0.85, scale: 1.12, bloomProgress: 1.0, hue: '#34d399', createdAtMs: 4 },
+    { id: 'f-starter-5', species: 'tulip', x: 0.85, z: 1.55, scale: 0.88, bloomProgress: 0.85, hue: '#fbbf24', createdAtMs: 5 },
+    { id: 'f-starter-6', species: 'lotus', x: -0.95, z: 1.45, scale: 0.84, bloomProgress: 0.78, hue: '#c4b5fd', createdAtMs: 6 },
   ];
 }
 
-const RULES_KEY = 'gesture_rules_v1';
-const GARDEN_KEY = 'garden_flowers_v1';
-const PROFILES_KEY = 'custom_gesture_profiles_v2';
-const ONBOARDING_KEY = 'onboarding_done_v4';
+const RULES_KEY = 'gesture_rules_v5';
+const GARDEN_KEY = 'garden_flowers_v5';
+const PROFILES_KEY = 'custom_gesture_profiles_v5';
+const CALIBRATION_KEY = 'calibration_profile_v5';
+const RECORDINGS_KEY = 'landmark_recordings_v5';
 
 interface FloraStoreState {
   route: AppRoute;
-  primaryMode: PrimaryMode;
-  advancedTab: AdvancedTab;
-  magicEffect: MagicEffectId;
-  showTrackingOverlay: boolean;
+  activeModule: StudioModuleId;
+  arSubMode: ArSubMode;
+  sidebarCollapsed: boolean;
   motionPaused: boolean;
   quality: 'high' | 'balanced';
 
   cameraState: CameraLifecycleState;
   cameraDetail: string | null;
+  videoDims: { w: number; h: number };
 
-  onboardingDone: boolean;
-  onboardingOpen: boolean;
+  smoothingEnabled: boolean;
+  relaxedThumbMode: boolean;
+  automationArmed: boolean;
+  calibration: CalibrationProfile;
+  recordings: LandmarkRecording[];
   helpOpen: boolean;
+
+  activeSlideIndex: number;
 
   selectedCompanion: CompanionId;
   companionCommand: { state: CharacterAnimState; nonce: number } | null;
@@ -122,18 +138,23 @@ interface FloraStoreState {
 
   metrics: DeveloperMetrics;
 
-  // Navigation & UI actions
   setRoute: (route: AppRoute) => void;
-  setPrimaryMode: (mode: PrimaryMode) => void;
-  setAdvancedTab: (tab: AdvancedTab) => void;
-  setMagicEffect: (effect: MagicEffectId) => void;
-  setShowTrackingOverlay: (show: boolean) => void;
+  setActiveModule: (mod: StudioModuleId) => void;
+  setArSubMode: (mode: ArSubMode) => void;
+  setSidebarCollapsed: (c: boolean) => void;
   setMotionPaused: (paused: boolean) => void;
   setQuality: (q: 'high' | 'balanced') => void;
   setCameraState: (state: CameraLifecycleState, detail?: string | null) => void;
-  setOnboardingDone: (done: boolean) => void;
-  setOnboardingOpen: (open: boolean) => void;
+  setVideoDims: (w: number, h: number) => void;
+  setSmoothingEnabled: (enabled: boolean) => void;
+  setRelaxedThumbMode: (enabled: boolean) => void;
+  setAutomationArmed: (armed: boolean) => void;
+  setCalibration: (profile: CalibrationProfile) => void;
+  saveRecording: (rec: LandmarkRecording) => void;
+  deleteRecording: (id: string) => void;
   setHelpOpen: (open: boolean) => void;
+  nextSlide: () => void;
+  prevSlide: () => void;
 
   setSelectedCompanion: (id: CompanionId) => void;
   triggerCompanionState: (state: CharacterAnimState) => void;
@@ -174,31 +195,40 @@ const DEFAULT_METRICS: DeveloperMetrics = {
   faceCount: 0,
   landmarkCount: 0,
   gestureState: 'None',
+  lastTemporalGesture: null,
   trackIds: [],
   inferenceLatencyMs: null,
+  inferenceFps: null,
   renderLatencyMs: null,
   fps: null,
+  landmarkJitter: null,
   droppedFrames: 0,
-  particleCount: 54,
+  particleCount: 0,
 };
 
 let flowerCounter = 200;
+export const SLIDE_COUNT = 5;
 
 export const useFloraStore = create<FloraStoreState>((set, get) => ({
   route: 'landing',
-  primaryMode: 'magic',
-  advancedTab: 'rules',
-  magicEffect: 'flowers',
-  showTrackingOverlay: false,
+  activeModule: 'vision',
+  arSubMode: 'flowers',
+  sidebarCollapsed: false,
   motionPaused: false,
   quality: 'high',
 
   cameraState: 'inactive',
   cameraDetail: null,
+  videoDims: { w: 1280, h: 720 },
 
-  onboardingDone: false,
-  onboardingOpen: false,
+  smoothingEnabled: true,
+  relaxedThumbMode: true,
+  automationArmed: false,
+  calibration: DEFAULT_CALIBRATION,
+  recordings: [],
   helpOpen: false,
+
+  activeSlideIndex: 0,
 
   selectedCompanion: 'bloom',
   companionCommand: null,
@@ -225,19 +255,33 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
       if (window.location.hash !== nextHash) window.location.hash = nextHash;
     }
   },
-  setPrimaryMode: (primaryMode) => set({ primaryMode }),
-  setAdvancedTab: (advancedTab) => set({ advancedTab }),
-  setMagicEffect: (magicEffect) => set({ magicEffect }),
-  setShowTrackingOverlay: (showTrackingOverlay) => set({ showTrackingOverlay }),
+  setActiveModule: (activeModule) => set({ activeModule }),
+  setArSubMode: (arSubMode) => set({ arSubMode }),
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   setMotionPaused: (motionPaused) => set({ motionPaused }),
   setQuality: (quality) => set({ quality }),
   setCameraState: (cameraState, detail = null) => set({ cameraState, cameraDetail: detail }),
-  setOnboardingDone: (done) => {
-    set({ onboardingDone: done, onboardingOpen: false });
-    void idbSet(ONBOARDING_KEY, done);
+  setVideoDims: (w, h) => set({ videoDims: { w: Math.max(1, w), h: Math.max(1, h) } }),
+  setSmoothingEnabled: (smoothingEnabled) => set({ smoothingEnabled }),
+  setRelaxedThumbMode: (relaxedThumbMode) => set({ relaxedThumbMode }),
+  setAutomationArmed: (automationArmed) => set({ automationArmed }),
+  setCalibration: (calibration) => {
+    set({ calibration });
+    void idbSet(CALIBRATION_KEY, calibration);
   },
-  setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
+  saveRecording: (rec) => {
+    const next = [rec, ...get().recordings].slice(0, 12);
+    set({ recordings: next });
+    void idbSet(RECORDINGS_KEY, next);
+  },
+  deleteRecording: (id) => {
+    const next = get().recordings.filter((r) => r.id !== id);
+    set({ recordings: next });
+    void idbSet(RECORDINGS_KEY, next);
+  },
   setHelpOpen: (helpOpen) => set({ helpOpen }),
+  nextSlide: () => set((s) => ({ activeSlideIndex: (s.activeSlideIndex + 1) % SLIDE_COUNT, lastActionToast: `Slide ${((s.activeSlideIndex + 1) % SLIDE_COUNT) + 1} / ${SLIDE_COUNT}` })),
+  prevSlide: () => set((s) => ({ activeSlideIndex: (s.activeSlideIndex - 1 + SLIDE_COUNT) % SLIDE_COUNT, lastActionToast: `Slide ${((s.activeSlideIndex - 1 + SLIDE_COUNT) % SLIDE_COUNT) + 1} / ${SLIDE_COUNT}` })),
 
   setSelectedCompanion: (selectedCompanion) => set({ selectedCompanion }),
   triggerCompanionState: (state) =>
@@ -247,7 +291,7 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
   spawnFlower: (x, z, species) => {
     const state = get();
     if (state.flowers.length >= MAX_GARDEN_FLOWERS) {
-      set({ lastActionToast: `Garden is full (${MAX_GARDEN_FLOWERS} blooms)` });
+      set({ lastActionToast: `Garden full (${MAX_GARDEN_FLOWERS} blooms)` });
       return null;
     }
     const allSpecies: FlowerSpecies[] = ['lotus', 'tulip', 'blossom', 'fern'];
@@ -258,7 +302,6 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
     const radius = 0.75 + ((flowerCounter * 0.43) % 2.15);
     let fx = x ?? Math.cos(angle) * radius;
     let fz = z ?? Math.sin(angle) * radius;
-    // Avoid planting inside pond basin near (-1.35, -0.45)
     if (x === undefined && Math.hypot(fx + 1.35, fz + 0.45) < 1.1) {
       fx = Math.abs(fx) + 0.6;
       fz = Math.abs(fz) + 0.5;
@@ -280,13 +323,12 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
       createdAtMs: Date.now(),
     };
     const next = [...state.flowers, flower];
-    set({ flowers: next, selectedFlowerId: flower.id, lastActionToast: `Planted a ${chosen} bloom` });
+    set({ flowers: next, selectedFlowerId: flower.id, lastActionToast: `Planted ${chosen}` });
     void idbSet(GARDEN_KEY, next);
     return flower;
   },
 
   selectFlower: (selectedFlowerId) => set({ selectedFlowerId }),
-
   moveFlower: (id, x, z) => {
     const r = Math.hypot(x, z);
     const safeX = r > 2.95 ? (x / r) * 2.95 : x;
@@ -295,7 +337,6 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
     set({ flowers: next });
     void idbSet(GARDEN_KEY, next);
   },
-
   growSelectedFlower: (amount = 0.22) => {
     const { flowers, selectedFlowerId } = get();
     if (!flowers.length) return;
@@ -305,34 +346,41 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
         ? { ...f, bloomProgress: Math.min(1.0, f.bloomProgress + amount), scale: Math.min(1.85, f.scale + amount * 0.42) }
         : f,
     );
-    set({ flowers: next, selectedFlowerId: targetId, lastActionToast: 'Grew your selected flower' });
+    set({ flowers: next, selectedFlowerId: targetId, lastActionToast: 'Grew selected bloom' });
     void idbSet(GARDEN_KEY, next);
   },
-
   scaleSelectedFlower: (delta) => {
     const { flowers, selectedFlowerId } = get();
     if (!selectedFlowerId) return;
     const next = flowers.map((f) =>
       f.id === selectedFlowerId ? { ...f, scale: Math.max(0.55, Math.min(2.1, f.scale + delta)) } : f,
     );
-    set({ flowers: next, lastActionToast: delta > 0 ? 'Scaled bloom larger' : 'Scaled bloom smaller' });
+    set({ flowers: next, lastActionToast: delta > 0 ? 'Scaled larger' : 'Scaled smaller' });
     void idbSet(GARDEN_KEY, next);
   },
-
   resetGarden: () => {
     const starter = createStarterGarden();
-    set({ flowers: starter, selectedFlowerId: starter[0].id, effectsPaused: false, lastActionToast: 'Garden reset to starter sanctuary' });
+    set({ flowers: starter, selectedFlowerId: starter[0].id, effectsPaused: false, lastActionToast: 'Garden reset' });
     void idbSet(GARDEN_KEY, starter);
   },
 
   setEffectsPaused: (effectsPaused) => set({ effectsPaused, lastActionToast: effectsPaused ? 'Effects paused' : 'Effects resumed' }),
   triggerButterflyBurst: () => set((s) => ({ butterflyBurstNonce: s.butterflyBurstNonce + 1, effectsPaused: false, lastActionToast: 'Butterflies released' })),
-  triggerPetalBurst: () => set((s) => ({ petalBurstNonce: s.petalBurstNonce + 1, effectsPaused: false, lastActionToast: 'Petal swirl triggered' })),
+  triggerPetalBurst: () => set((s) => ({ petalBurstNonce: s.petalBurstNonce + 1, effectsPaused: false, lastActionToast: 'Petal burst triggered' })),
   setLastActionToast: (lastActionToast) => set({ lastActionToast }),
 
   executeSafeAction: (action, source, gesture) => {
     const st = get();
     switch (action) {
+      case 'next_slide':
+        st.nextSlide();
+        break;
+      case 'prev_slide':
+        st.prevSlide();
+        break;
+      case 'notify_ping':
+        st.setLastActionToast(`Triggered by ${gesture}`);
+        break;
       case 'spawn_flower':
         st.spawnFlower();
         break;
@@ -344,11 +392,11 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
         break;
       case 'companion_celebrate':
         st.triggerCompanionState('celebrate');
-        st.setLastActionToast('Companion is celebrating');
+        st.setLastActionToast('Companion celebrating');
         break;
       case 'companion_wave':
         st.triggerCompanionState('wave');
-        st.setLastActionToast('Companion waved hello');
+        st.setLastActionToast('Companion waving');
         break;
       case 'companion_jump':
         st.triggerCompanionState('jump');
@@ -356,7 +404,7 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
         break;
       case 'companion_dance':
         st.triggerCompanionState('dance');
-        st.setLastActionToast('Companion danced');
+        st.setLastActionToast('Companion dancing');
         break;
       case 'pause_effects':
         st.setEffectsPaused(!st.effectsPaused);
@@ -409,21 +457,23 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
         gesture,
         action,
       };
-      return { eventLog: [entry, ...s.eventLog].slice(0, 24) };
+      return { eventLog: [entry, ...s.eventLog].slice(0, 32) };
     }),
 
   hydrateFromStorage: async () => {
-    const [savedRules, savedFlowers, savedProfiles, onboardingDone] = await Promise.all([
+    const [savedRules, savedFlowers, savedProfiles, savedCal, savedRecs] = await Promise.all([
       idbGet<GestureRule[]>(RULES_KEY),
       idbGet<GardenFlower[]>(GARDEN_KEY),
       idbGet<CustomGestureProfile[]>(PROFILES_KEY),
-      idbGet<boolean>(ONBOARDING_KEY),
+      idbGet<CalibrationProfile>(CALIBRATION_KEY),
+      idbGet<LandmarkRecording[]>(RECORDINGS_KEY),
     ]);
     set((s) => ({
       rules: savedRules?.length ? savedRules : s.rules,
       flowers: savedFlowers?.length ? savedFlowers.slice(0, MAX_GARDEN_FLOWERS) : s.flowers,
       customProfiles: savedProfiles ?? s.customProfiles,
-      onboardingDone: Boolean(onboardingDone),
+      calibration: savedCal ?? s.calibration,
+      recordings: savedRecs ?? s.recordings,
     }));
   },
 
@@ -435,8 +485,9 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
       flowers: starter,
       selectedFlowerId: starter[0].id,
       customProfiles: [],
+      calibration: DEFAULT_CALIBRATION,
+      recordings: [],
       eventLog: [],
-      onboardingDone: false,
     });
   },
 }));

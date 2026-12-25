@@ -99,11 +99,11 @@ function GardenStage({
 
   return (
     <>
-      <color attach="background" args={['#dfe9df']} />
-      <fog attach="fog" args={['#dfe9df', 10, 22]} />
-      <hemisphereLight args={['#fffaf0', '#2b5842', 0.95]} />
-      <directionalLight position={[5, 9, 5]} intensity={1.35} color="#fff0d1" castShadow />
-      <pointLight position={[-4, 3, 2]} intensity={0.65} color="#c4b5fd" />
+      <color attach="background" args={['#0e172a']} />
+      <fog attach="fog" args={['#0e172a', 10, 22]} />
+      <hemisphereLight args={['#e0d4ff', '#163829', 0.92]} />
+      <directionalLight position={[5, 9, 5]} intensity={1.4} color="#fde68a" castShadow />
+      <pointLight position={[-4, 3, 2]} intensity={1.1} color="#8b5cf6" />
 
       <OrbitControls enabled={!draggingId} enablePan={false} minDistance={4.8} maxDistance={11.5} maxPolarAngle={Math.PI / 2.2} />
 
@@ -233,13 +233,13 @@ export function GestureGarden() {
   const canWebGL = typeof window !== 'undefined' && isWebGLAvailable();
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px clamp(14px, 3vw, 28px)', flex: 1, background: 'var(--fv-ivory)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
       {/* Slim Header + Visual Companion Chips */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ fontSize: '1.45rem' }}>Living Garden</h2>
-          <p style={{ fontSize: '0.86rem', color: 'var(--fv-ink-soft)' }}>
-            Open palm plants • Point grows • Pinch moves • Peace releases butterflies • Thumbs up celebrates.
+          <h2 style={{ fontSize: '1.1rem' }}>3D Gesture Garden <span className="fv-badge fv-badge-violet" style={{ marginLeft: 6 }}>Optional AR Demo</span></h2>
+          <p style={{ fontSize: '0.8rem', color: 'var(--fv-text-muted)' }}>
+            Arm Automation Lab to trigger via live gestures, or interact directly with mouse, touch &amp; keys 1–4.
           </p>
         </div>
 
@@ -251,7 +251,7 @@ export function GestureGarden() {
               aria-pressed={selectedCompanion === id}
               onClick={() => setSelectedCompanion(id)}
               className={`fv-btn ${selectedCompanion === id ? 'fv-btn-primary' : 'fv-btn-outline'}`}
-              style={{ minBlockSize: 38, padding: '4px 12px 4px 6px', fontSize: '0.84rem' }}
+              style={{ minBlockSize: 34, padding: '2px 10px 2px 6px', fontSize: '0.8rem' }}
             >
               <CompanionAvatar id={id} />
               {COMPANIONS[id].name}
@@ -262,14 +262,14 @@ export function GestureGarden() {
 
       {/* Lush 3D Botanical Diorama Viewport — explicit height so R3F Canvas fills 100% */}
       <div
-        className="fv-surface"
+        className="fv-panel"
         style={{
           position: 'relative',
           width: '100%',
-          height: 'clamp(480px, calc(100vh - 185px), 680px)',
+          height: 'clamp(420px, calc(100vh - 220px), 620px)',
           overflow: 'hidden',
-          borderRadius: 22,
-          background: '#dfe9df',
+          borderRadius: 12,
+          background: '#0e1726',
         }}
       >
         {canWebGL ? (
@@ -288,11 +288,11 @@ export function GestureGarden() {
         )}
 
         {/* Top-left subtle count + input source */}
-        <div style={{ position: 'absolute', top: 14, left: 14, display: 'flex', gap: 8 }}>
-          <span className={`fv-pill ${camMeta.isLive ? 'fv-pill-live' : 'fv-pill-busy'}`}>
+        <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6 }}>
+          <span className={`fv-badge ${camMeta.isLive ? 'fv-badge-live' : 'fv-badge-busy'}`}>
             {camMeta.isLive ? 'Live Hand Control' : 'Mouse / Touch Mode'}
           </span>
-          <span className="fv-pill fv-pill-violet">{flowers.length} / {MAX_GARDEN_FLOWERS} blooms</span>
+          <span className="fv-badge fv-badge-violet">{flowers.length} / {MAX_GARDEN_FLOWERS} blooms</span>
         </div>
 
         {/* Top-right quality selector */}
@@ -336,41 +336,41 @@ export function GestureGarden() {
         <div
           style={{
             position: 'absolute',
-            bottom: 14,
+            bottom: 12,
             left: '50%',
             transform: 'translateX(-50%)',
             display: 'flex',
             gap: 6,
-            padding: '7px 12px',
-            borderRadius: 999,
-            background: 'rgba(255,255,255,0.92)',
-            border: '1px solid var(--fv-border)',
-            boxShadow: '0 10px 30px rgba(7,20,16,0.14)',
+            padding: '6px 10px',
+            borderRadius: 10,
+            background: 'rgba(15, 23, 42, 0.9)',
+            border: '1px solid var(--fv-border-strong)',
             flexWrap: 'wrap',
             justifyContent: 'center',
+            width: 'max-content',
             maxWidth: '94vw',
           }}
         >
-          <button type="button" className="fv-btn fv-btn-primary" style={{ minBlockSize: 34, padding: '5px 12px', fontSize: '0.82rem' }} onClick={() => executeSafeAction('spawn_flower', 'pointer', 'Open Palm')}>
+          <button type="button" className="fv-btn fv-btn-primary" style={{ minBlockSize: 30, padding: '4px 10px', fontSize: '0.78rem' }} onClick={() => executeSafeAction('spawn_flower', 'pointer', 'Open Palm')}>
             ✋ Plant
           </button>
-          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 34, padding: '5px 12px', fontSize: '0.82rem' }} onClick={() => executeSafeAction('grow_selected', 'pointer', 'One Finger')} disabled={!selectedFlowerId}>
+          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 30, padding: '4px 10px', fontSize: '0.78rem' }} onClick={() => executeSafeAction('grow_selected', 'pointer', 'One Finger')} disabled={!selectedFlowerId}>
             👆 Grow
           </button>
-          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 34, padding: '5px 12px', fontSize: '0.82rem' }} onClick={() => executeSafeAction('release_butterflies', 'pointer', 'Peace Sign')}>
+          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 30, padding: '4px 10px', fontSize: '0.78rem' }} onClick={() => executeSafeAction('release_butterflies', 'pointer', 'Peace Sign')}>
             ✌️ Butterflies
           </button>
-          <button type="button" className="fv-btn fv-btn-violet" style={{ minBlockSize: 34, padding: '5px 12px', fontSize: '0.82rem' }} onClick={() => executeSafeAction('companion_celebrate', 'pointer', 'Thumbs Up')}>
+          <button type="button" className="fv-btn fv-btn-cyan" style={{ minBlockSize: 30, padding: '4px 10px', fontSize: '0.78rem' }} onClick={() => executeSafeAction('companion_celebrate', 'pointer', 'Thumbs Up')}>
             👍 Celebrate
           </button>
-          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 34, padding: '5px 10px', fontSize: '0.82rem' }} onClick={() => setDemoRunning((d) => !d)}>
-            <Sparkles size={13} /> {demoRunning ? 'Stop' : 'Demo'}
+          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 30, padding: '4px 8px', fontSize: '0.78rem' }} onClick={() => setDemoRunning((d) => !d)}>
+            <Sparkles size={12} /> {demoRunning ? 'Stop' : 'Demo'}
           </button>
-          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 34, padding: '5px 10px', fontSize: '0.82rem' }} onClick={() => setEffectsPaused(!effectsPaused)} aria-label={effectsPaused ? 'Resume effects' : 'Pause effects'}>
-            {effectsPaused ? <Play size={13} /> : <Pause size={13} />}
+          <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 30, padding: '4px 8px', fontSize: '0.78rem' }} onClick={() => setEffectsPaused(!effectsPaused)} aria-label={effectsPaused ? 'Resume effects' : 'Pause effects'}>
+            {effectsPaused ? <Play size={12} /> : <Pause size={12} />}
           </button>
-          <button type="button" className="fv-btn fv-btn-danger" style={{ minBlockSize: 34, padding: '5px 10px', fontSize: '0.82rem' }} onClick={() => executeSafeAction('reset_garden', 'pointer', 'Reset')} aria-label="Reset garden">
-            <RotateCcw size={13} />
+          <button type="button" className="fv-btn fv-btn-danger" style={{ minBlockSize: 30, padding: '4px 8px', fontSize: '0.78rem' }} onClick={() => executeSafeAction('reset_garden', 'pointer', 'Reset')} aria-label="Reset garden">
+            <RotateCcw size={12} />
           </button>
         </div>
       </div>

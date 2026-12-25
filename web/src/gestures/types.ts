@@ -22,7 +22,14 @@ export type StaticGesture =
   | 'Rock Sign'
   | 'Unknown';
 
-export type RuleGesture = Exclude<StaticGesture, 'Unknown'> | 'Pinch';
+export type TemporalRuleGesture =
+  | 'Swipe Left'
+  | 'Swipe Right'
+  | 'Swipe Up'
+  | 'Swipe Down'
+  | 'Pinch & Release';
+
+export type RuleGesture = Exclude<StaticGesture, 'Unknown'> | 'Pinch' | TemporalRuleGesture;
 
 export interface FingerStates {
   Thumb: boolean;
@@ -40,6 +47,11 @@ export const GESTURE_EMOJIS: Record<RuleGesture | 'Unknown', string> = {
   'One Finger': '👆',
   'Rock Sign': '🤘',
   Pinch: '🤏',
+  'Swipe Left': '⬅️',
+  'Swipe Right': '➡️',
+  'Swipe Up': '⬆️',
+  'Swipe Down': '⬇️',
+  'Pinch & Release': '👌',
   Unknown: '❓',
 };
 
@@ -181,4 +193,32 @@ export function classifyGestureFromStates(fs: FingerStates): StaticGesture {
 export function classifyGesture(lm: LandmarkPoint[], handedness: Handedness): StaticGesture {
   if (lm.length < 21) return 'Unknown';
   return classifyGestureFromStates(getFingerStates(lm, handedness));
+}
+
+/**
+ * Unambiguous Air Canvas drawing check:
+ * - Index raised, Middle/Ring/Pinky strictly folded (blocks Rock, Peace, Open Palm)
+ * - Thumb not pinched against index fingertip (blocks Pinch drag strokes)
+ */
+export function isDrawingPose(lm: LandmarkPoint[], handedness: Handedness): boolean {
+  if (lm.length < 21) return false;
+  const fs = getFingerStates(lm, handedness);
+  if (!fs.Index || fs.Middle || fs.Ring || fs.Pinky) return false;
+  return computePinchRatio(lm) > PINCH_DOWN_RATIO;
+}
+
+/**
+ * Natural relaxed-thumb variant used for live telemetry readability ONLY when
+ * explicitly enabled — prevents slightly relaxed thumbs from forcing Peace,
+ * One Finger, or Rock Sign into "Unknown". Strict fixtures remain unchanged.
+ */
+export function classifyGestureRelaxed(lm: LandmarkPoint[], handedness: Handedness): StaticGesture {
+  if (lm.length < 21) return 'Unknown';
+  const fs = getFingerStates(lm, handedness);
+  const strict = classifyGestureFromStates(fs);
+  if (strict !== 'Unknown') return strict;
+  if (fs.Index && !fs.Middle && !fs.Ring && !fs.Pinky) return 'One Finger';
+  if (fs.Index && fs.Middle && !fs.Ring && !fs.Pinky) return 'Peace Sign';
+  if (fs.Index && !fs.Middle && !fs.Ring && fs.Pinky) return 'Rock Sign';
+  return 'Unknown';
 }

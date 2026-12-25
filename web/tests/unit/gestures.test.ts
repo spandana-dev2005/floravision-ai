@@ -60,8 +60,8 @@ describe('HandIdentityTracker', () => {
 });
 
 describe('GestureEventEngine', () => {
-  it('emits hand_detected, gesture_started, pinch hysteresis, and hand_lost', () => {
-    const engine = new GestureEventEngine(2, 500, 0.36, 0.48);
+  it('emits hand_detected, gesture_started after enter confirm, pinch hysteresis, and hand_lost', () => {
+    const engine = new GestureEventEngine(2, 500, 1, 2, true);
     const open = sharedFixtures.cases.find((c) => c.name === 'right_open_palm')!.landmarks;
     const hand = GestureEventEngine.makeSyntheticHand(open, 1, 'Right');
 
@@ -75,14 +75,14 @@ describe('GestureEventEngine', () => {
     const ev2 = engine.processHands([GestureEventEngine.makeSyntheticHand(pinched, 1, 'Right')], 200, true);
     expect(ev2.some((e) => e.type === 'pinch_started')).toBe(true);
 
-    // Intermediate ratio inside hysteresis band stays pinched
+    // Tracking loss cleanly emits pinch_ended & hand_lost
     const lost = engine.processHands([], 350, true);
     expect(lost.some((e) => e.type === 'pinch_ended')).toBe(true);
     expect(lost.some((e) => e.type === 'hand_lost')).toBe(true);
   });
 
   it('emits two_hand_scale when both hands expand apart', () => {
-    const engine = new GestureEventEngine(1);
+    const engine = new GestureEventEngine(1, 500, 1, 2, true);
     const base = sharedFixtures.cases[0].landmarks;
     const shift = (dx: number) => base.map((p) => ({ ...p, x: p.x + dx }));
 

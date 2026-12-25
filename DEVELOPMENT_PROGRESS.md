@@ -1,23 +1,20 @@
 # FloraVision AI — Development Progress
 
-## Release `v4.0.0 — Experience Redesign & Release Refinement` (branch `floravision-4`)
+## Release `v5.0.0 — Engineering Portfolio Transformation` (branch `floravision-5`)
 
-| Area | Item | Status | Verification |
+| Priority | Item | Status | Verification |
 | :--- | :--- | :--- | :--- |
-| Baseline | Preserve Desktop Studio v0.2.0 (`master` `db967d0`) | Completed | 155/155 Python unittest (`3.161s`) + `pip check` clean |
-| Shared | JSON rule schema, gesture spec & fixtures (`shared/`) | Completed | Verified by both Python `unittest` & TS `vitest` |
-| UX | Simplified **Magic • Create • Explore** + discreet **Advanced** | Completed | Playwright E2E + 16 rendered screenshots; zero `P0`/`P1` UI labels |
-| Camera | 8-state authoritative `cameraState.ts` + persistent `<video>` stream | Completed | `cameraState.test.ts` + mocked `NotAllowedError` E2E |
-| Magic | Full-bleed camera stage, 7 effects incl. lazy BlazeFace Crown, Clean/Tracking | Completed | E2E + screenshots (`06–08`, `15`, `16`); live webcam QA pending |
-| Create | Full-size Air Canvas, arc-length floral brush, cam backdrop, undo/redo, PNG | Completed | E2E floral stroke + screenshot `10-v4-create-canvas.png` |
-| Explore | Sculpted Living Garden diorama, pond, lantern, fireflies, 4 companions | Completed | Fixed `<Canvas>` height & Euler petal twist; screenshot `11-v4-explore-garden.png` |
-| Landing | Dark-to-light 7-world journey, frosted header, SVG portraits, curved dividers | Completed | Instant frame-0 hero LCP; screenshots `01–04` |
-| Onboarding | 5-step skippable Quick Start + `?` Gesture Guide (`<dialog>`) | Completed | E2E + screenshots `05`, `09` |
-| Advanced | `WHEN → DO` Rules, rigorous ≥10-sample Trainer, honest `N/A` Inspector | Completed | E2E JSON error, synthetic+neg training, fixture replay; screenshots `12–14` |
-| Mobile | Responsive `390×844` layout with zero overlap / overflow | Completed | E2E overflow ≤ 2px + screenshot `16-v4-mobile-magic.png` |
-| Deferred | Live webcam physical QA, remote push, public deploy, Windows `.exe` build | Pending user | Documented in `DEMO_GUIDE.md` & `HANDOVER.md` |
-
-## Pending User Actions
-1. Review branch `floravision-4` (including before/after screenshots in `docs/screenshots/`) and approve merging to `master` & pushing to GitHub.
-2. Perform manual live webcam QA for **FloraVision Web** and **FloraVision Studio** (`DEMO_GUIDE.md`).
-3. Deploy `web/` to Vercel or enable GitHub Pages (`GitHub Actions` source).
+| P0 | Recover & preserve Desktop Studio (`master` `db967d0`) | Completed | 155/155 Python unittest (`6.368s`), `pip check` clean |
+| P0 | Fix inverted handedness on mirrored web video (`mirrorHandToSelfie`) | Completed | Unit tested in `intelligenceEngine.test.ts` |
+| P0 | Fix `object-fit: cover` drift (`CameraAlignedStage`, `computeContentRect`) | Completed | Lossless `contain`/`cover` round-trip tests across 4 ratios |
+| P0 | Fix `40/40` Garden auto-spawning (disarmed default, release-gated FSM, scoped dispatch) | Completed | Unit test: 20 frames Open Palm → **1** trigger |
+| P0 | Fix Air Canvas unintended strokes (`isDrawingPose`, 2-frame debounce, tracking-loss break) | Completed | Blocks Rock, Peace, Open Palm, Pinch |
+| P1 | One Euro Filter + RMS jitter telemetry + separate Infer vs Display FPS | Completed | Measured `-83.6%` jitter, `2×` faster step response vs EMA |
+| P1 | Temporal gesture recognition (`Swipe L/R/U/D`, `Pinch & Release`) | Completed | Unit tested; rejects static poses |
+| P1 | Optional adaptive calibration + opt-in coordinate-only Recorder/Replay | Completed | Unit tested (`no camera images stored`) |
+| P1 | Dark professional 6-module UI (**Vision, Control, Creative, AR, Automation, Intelligence**) | Completed | Playwright `3/3` + 11 rendered captures visually verified |
+| P1 | Technical landing page (`HandConstellationCanvas`, zero GSAP/Three on load) | Completed | Initial JS `34.53 kB` (`12.06 kB` gzip) |
+| P1 | `k-NN (k=3)` vs `Nearest-Centroid` with honest negative-free `N/A` withholding | Completed | Unit + Playwright E2E verified |
+| P2 | Documentation (`README`, `ARCHITECTURE`, `BENCHMARKS`, `PRIVACY`, `DEMO_GUIDE`, `TEST_REPORT`, `CHANGELOG`) | Completed | Zero secrets / zero personal paths |
+| Manual | Physical webcam + live desktop OS Virtual Mouse QA | Pending user | 10-minute guide in `DEMO_GUIDE.md` |
+| Release | Remote GitHub push & Vercel deployment | Held for approval | Do not push/deploy until user approves |

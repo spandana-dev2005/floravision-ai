@@ -11,7 +11,10 @@ export type SafeActionId =
   | 'pause_effects'
   | 'select_object'
   | 'petal_burst'
-  | 'reset_garden';
+  | 'reset_garden'
+  | 'next_slide'
+  | 'prev_slide'
+  | 'notify_ping';
 
 export interface GestureRule {
   id: string;
@@ -30,30 +33,38 @@ export const SUPPORTED_GESTURES: RuleGesture[] = [
   'Thumbs Up',
   'Fist',
   'Rock Sign',
+  'Swipe Left',
+  'Swipe Right',
+  'Swipe Up',
+  'Swipe Down',
+  'Pinch & Release',
 ];
 
 export const ACTION_REGISTRY: Record<SafeActionId, { label: string; description: string }> = {
-  spawn_flower: { label: 'Spawn Flower', description: 'Plant a persistent flower in the Gesture Garden.' },
-  grow_selected: { label: 'Grow Selected', description: 'Advance bloom size of the active flower.' },
-  release_butterflies: { label: 'Release Butterflies', description: 'Trigger luminous Lumi butterfly swirl.' },
+  next_slide: { label: 'Next Slide', description: 'Advance Gesture Control presentation deck forward.' },
+  prev_slide: { label: 'Previous Slide', description: 'Return Gesture Control presentation deck backward.' },
+  notify_ping: { label: 'Log Notification', description: 'Emit an audible-free visual toast confirmation.' },
+  spawn_flower: { label: 'Spawn Flower (Garden)', description: 'Plant a flower only when AR Garden is open.' },
+  grow_selected: { label: 'Grow Selected (Garden)', description: 'Advance bloom size of active garden flower.' },
+  release_butterflies: { label: 'Release Butterflies', description: 'Trigger butterfly swarm in AR Experiences.' },
   companion_celebrate: { label: 'Companion Celebrate', description: 'Selected companion leaps & celebrates.' },
   companion_wave: { label: 'Companion Wave', description: 'Selected companion waves hello.' },
-  companion_jump: { label: 'Companion Jump', description: 'Selected companion performs a joyful jump.' },
+  companion_jump: { label: 'Companion Jump', description: 'Selected companion performs a jump.' },
   companion_dance: { label: 'Companion Dance', description: 'Selected companion spins & dances.' },
   pause_effects: { label: 'Pause Effects', description: 'Pause drifting ambient effects temporarily.' },
-  select_object: { label: 'Select Object', description: 'Pick up or focus the nearest flower or companion.' },
+  select_object: { label: 'Select Object', description: 'Focus the nearest flower or sandbox card.' },
   petal_burst: { label: 'Petal Burst', description: 'Emit a botanical wave of floating petals.' },
-  reset_garden: { label: 'Reset Garden', description: 'Restore the garden back to its starter seed set.' },
+  reset_garden: { label: 'Reset Garden', description: 'Restore optional garden back to starter flowers.' },
 };
 
 export const DEFAULT_RULES: GestureRule[] = [
-  { id: 'r-palm-flower', name: 'Plant on Open Palm', gesture: 'Open Palm', action: 'spawn_flower', enabled: true, cooldownMs: 900 },
-  { id: 'r-one-grow', name: 'Grow on One Finger', gesture: 'One Finger', action: 'grow_selected', enabled: true, cooldownMs: 500 },
+  { id: 'r-swipe-next', name: 'Next Slide on Swipe Right', gesture: 'Swipe Right', action: 'next_slide', enabled: true, cooldownMs: 650 },
+  { id: 'r-swipe-prev', name: 'Prev Slide on Swipe Left', gesture: 'Swipe Left', action: 'prev_slide', enabled: true, cooldownMs: 650 },
+  { id: 'r-pinch-select', name: 'Select on Pinch', gesture: 'Pinch', action: 'select_object', enabled: true, cooldownMs: 400 },
   { id: 'r-peace-butterflies', name: 'Butterflies on Peace', gesture: 'Peace Sign', action: 'release_butterflies', enabled: true, cooldownMs: 1200 },
   { id: 'r-thumb-celebrate', name: 'Celebrate on Thumbs Up', gesture: 'Thumbs Up', action: 'companion_celebrate', enabled: true, cooldownMs: 1400 },
-  { id: 'r-pinch-select', name: 'Select on Pinch', gesture: 'Pinch', action: 'select_object', enabled: true, cooldownMs: 350 },
+  { id: 'r-palm-ping', name: 'Notify on Open Palm', gesture: 'Open Palm', action: 'notify_ping', enabled: true, cooldownMs: 1000 },
   { id: 'r-fist-pause', name: 'Pause on Fist', gesture: 'Fist', action: 'pause_effects', enabled: true, cooldownMs: 800 },
-  { id: 'r-rock-burst', name: 'Burst on Rock Sign', gesture: 'Rock Sign', action: 'petal_burst', enabled: true, cooldownMs: 1000 },
 ];
 
 const GESTURE_SET = new Set<string>(SUPPORTED_GESTURES);
