@@ -1,62 +1,60 @@
-# FloraVision AI — Test & Benchmark Report
+# FloraVision AI 3.0 — Test & Performance Report
 
 **Date:** 2026-12-25  
-**Version:** `0.2.0`  
-**Environment:** Windows, Python `3.15.0` (`.venv`), `PySide6 6.12.0`, `opencv-python 5.0.0.93`, `mediapipe 1.2.0`, `numpy 2.5.4`, `pillow 13.0.0`, `PyAutoGUI 0.9.54`, `pytest 9.1.1`.
+**Release:** `v3.0.0 — Beyond Touch` (branch `floravision-3`, desktop `v0.2.0` baseline preserved on `master` `db967d0`)
 
 ---
 
-## Automated Test Results
+## Automated Verification Results
 
-Note: `unittest` and `pytest` execute the **same 154 tests** (do not add them together).
-
-| Verification Command | Result | Duration | Notes |
+### Desktop Edition (`FloraVision Studio`, Python `3.15.0` `.venv`)
+| Command | Result | Duration | Notes |
 | :--- | :--- | ---: | :--- |
-| `.\.venv\Scripts\python.exe -m unittest discover -s tests -q` | **154 ran — 154 passed, 0 failed, 0 errors, 0 skipped** | 0.818s | Full suite incl. real local model smoke tests & offscreen Qt UI tests |
-| `.\.venv\Scripts\python.exe -m pytest tests -q` | **154 passed, 0 failed, 0 skipped** | 3.34s | Identical 154 test cases collected via pytest |
+| `.\.venv\Scripts\python.exe -m unittest discover -s tests -q` | **155 ran — 155 passed, 0 failed, 0 errors, 0 skipped** | 1.70s | Includes 154 baseline tests + 1 cross-language shared JSON fixture contract test |
 | `.\.venv\Scripts\python.exe -m pip check` | **No broken requirements found** | — | Clean dependency graph |
-| `.\.venv\Scripts\python.exe -m compileall -q main.py config src` | **Exit code 0** | — | Bytecode compilation clean |
-| Offscreen `MainWindow` startup + clean close | **Exit code 0** | ~0.5s | Loads `app_icon.png`, SVG assets, stylesheet, `MainWindow`, hotkey watcher, clean close |
 
-### Coverage Breakdown (154 Tests)
-- `test_air_canvas.py` — 36 tests (activation, init, clear/resize, clamping, continuity, eraser, auto-resize, AST)
-- `test_camera.py` — 2 tests (structure & AST)
-- `test_face_and_crown.py` — 9 tests (`FaceBox` anchor & tilt clamp, face track assigner, `TFL3` validation, offline graceful failure, mocked inference & cleanup, **real local `HandTracker` + `FaceDetector` model load & blank-frame inference**, single/multi-face crown, edge & tiny frames)
-- `test_feature_controller.py` — 7 tests (8 modes mapped, zero `coming_soon`, mode version, invalid mode, interactive exclusivity, face mode skips hands, intensity clamp)
-- `test_finger_counter.py` — 11 tests (0–5 right hand, left orientation, two-hand combined, empty/incomplete, AST)
-- `test_flower_effects.py` — 16 tests (AST, raised fingertip positions, 2 hands, blossom rendering, animation step)
-- `test_flower_magic_and_bounds.py` — 7 tests (all 4 edges/corners, bottom stem clamp, tiny frames, max cap, dt movement/expiration, open-palm trigger & closed-palm stop, direct `palm_position` & clear)
-- `test_gesture_recognizer.py` — 44 tests (all 6 gestures × both hands, smoother, multi-hand, convenience API, constants, AST)
-- `test_hand_identity.py` — 5 tests (swapped order IDs, TTL expiry, sticky control-hand selection, isolated gesture smoothers, `FingerCounter` reuse)
-- `test_hand_tracker.py` — 4 tests (AST & integration structure)
-- `test_integration_and_ui.py` — 7 tests (Rock Sign exclusion, command queue + resize preserve, Unicode transparent & composited PNG export, mocked `CameraWorker` feature gating & auto-disarm, offscreen `MainWindow` card switching + dry-run/Escape + swatch QSS non-growth regression + keyboard activation + resizing across `1024×768`, `1280×720`, `1366×768`, `1920×1080`)
-- `test_ui_syntax.py` — 2 tests (whole-repo AST & `settings.py` metadata)
-- `test_virtual_mouse.py` — 7 tests (defaults disarmed/dry-run, zero OS events in preview, arming countdown & edge map, click/double-click, drag + tracking-loss release without spurious clicks, backend error & emergency stop, `PyAutoGUIBackend` enforces `FAILSAFE = True`)
+### Web Edition (`FloraVision Web`, Node `v26.13.0` / npm `11.20.0`)
+| Command | Result | Duration | Notes |
+| :--- | :--- | ---: | :--- |
+| `npm run typecheck` (`tsc --noEmit`) | **0 errors** | — | Strict TypeScript |
+| `npm run lint` (`eslint src tests`) | **0 errors, 0 warnings** | — | Clean React Hooks + TS lint |
+| `npm run test` (`vitest run`) | **3 files, 12 passed, 0 failed** | 2.41s | Shared fixture parity, normalization, hand IDs, gesture events, rules, FSM, custom trainer, store bounds |
+| `npm run build` (`vite build`) | **Succeeded (2219 modules)** | 6.25s | Code-split lazy chunks + local WASM staging |
+| `npm run e2e` (Playwright, Desktop Chrome 1440×900, SwiftShader WebGL) | **1 passed, 0 failed** | 17.0s | Landing, Companions, Gesture Garden, Playground, Gesture Composer validation, Air Canvas, Custom Gesture Trainer, Developer Lab fixture replay; **0 page/console errors** |
 
 ---
 
-## Synthetic Rendering Benchmarks (1280×720 BGR Frames)
+## Production Web Bundle Sizes (`web/dist`)
 
-Isolated in-process CPU measurements on Python `3.15.0` / OpenCV `5.0.0.93` / NumPy `2.5.4`. Baseline numbers included `frame.copy()` (`0.54 ms`).
+| Asset Chunk | Raw Size | Gzipped | Loading |
+| :--- | ---: | ---: | :--- |
+| `index.html` | 1.36 kB | 0.65 kB | Initial |
+| `index.css` | 4.80 kB | 1.73 kB | Initial |
+| `index.js` (app shell + landing) | 34.67 kB | 11.75 kB | Initial |
+| `LandingScene.js` | 2.82 kB | 1.34 kB | Lazy |
+| `webglSupport.js` | 15.11 kB | 3.94 kB | Lazy |
+| `StudioShell.js` | 54.53 kB | 16.34 kB | Lazy (only on Enter Studio) |
+| `motion-vendor.js` (GSAP) | 115.42 kB | 45.63 kB | Landing motion |
+| `mediapipe-vendor.js` | 136.71 kB | 40.87 kB | Lazy (only on Enable Live Camera) |
+| `react-vendor.js` | 247.63 kB | 76.85 kB | Initial |
+| `three-vendor.js` (Three.js + R3F + Drei) | 882.84 kB | 237.86 kB | Lazy 3D canvas |
 
-| Workload | Before Optimization | After Optimization | Speedup |
+*Local runtime assets staged for offline browser inference:* `web/public/models/hand_landmarker.task` (7.82 MB, committed); `web/public/wasm/*` (33 MB total copied from `node_modules/@mediapipe/tasks-vision/wasm` at build time, excluded from Git).
+
+---
+
+## Synthetic Desktop Rendering Benchmarks (`1280×720` BGR, Python `3.15.0` / OpenCV `5.0.0.93`)
+| Workload | Before | After | Speedup |
 | :--- | ---: | ---: | ---: |
-| `FlowerEffects.apply_fingertip_blossoms` (10 raised tips) | 52.86 ms | **2.95 ms** | **~17.9×** |
+| `FlowerEffects.apply_fingertip_blossoms` (10 tips) | 52.86 ms | **2.95 ms** | **~17.9×** |
 | `AirCanvas.process_frame` (empty canvas) | 54.95 ms | **0.001 ms** | **Skipped** |
-| `AirCanvas.process_frame` (diagonal stroke, ~500×300 bbox) | 57.97 ms | **3.43 ms** | **~16.7×** |
-| `FlowerEffects.apply_floral_crown` (1 large 384px tilted face) | 29.68 ms *(initial BGRA float32)* | **9.87 ms** | **3.0×** |
-| `FlowerEffects.apply_petal_particles` (80 drifting petals) | 4.98 ms *(initial float32)* | **1.12 ms** | **4.4×** |
-
-*Note: These measure rendering/compositing only — real end-to-end webcam FPS also includes OpenCV frame read + MediaPipe inference (~15–30 FPS target depending on laptop CPU and chosen resolution).*
+| `AirCanvas.process_frame` (500×300 stroke bbox) | 57.97 ms | **3.43 ms** | **~16.7×** |
+| `FlowerEffects.apply_floral_crown` (384 px tilted face) | 29.68 ms | **9.87 ms** | **3.0×** |
+| `FlowerEffects.apply_petal_particles` (80 petals) | 4.98 ms | **1.12 ms** | **4.4×** |
 
 ---
 
-## Verification Category Distinction
-
-- ✅ **Syntax & dependency checks:** Passed (`compileall`, `pip check`).
-- ✅ **Unit & regression tests:** Passed (154/154).
-- ✅ **Mocked pipeline integration tests:** Passed (`CameraWorker` feature gating, auto-disarm, cleanup).
-- ✅ **Real local MediaPipe model init & blank-frame inference:** Passed (`hand_landmarker.task` & `blaze_face_short_range.tflite`).
-- ✅ **Offscreen Qt UI & startup/shutdown:** Passed (`QT_QPA_PLATFORM=offscreen`).
-- ⏳ **Physical webcam & live desktop verification:** **Not executed by agent** (no webcam/desktop GUI access). Use [DEMO_GUIDE.md](DEMO_GUIDE.md) to complete live acceptance checks.
-- ⏳ **Standalone `.exe` build:** Spec provided (`FloraVision.spec`, PyInstaller ≥ 6.21.0 compatible with Python 3.15), **not built yet** to keep `.venv` minimal and avoid OneDrive sync bloat.
+## Verification Scope Distinction
+- ✅ **Automated desktop tests, cross-language contracts, TypeScript/ESLint/Vitest/Vite/Playwright Chromium E2E, and rendered screenshots:** Passed.
+- ⏳ **Physical webcam & live OS cursor checks (both Web & Desktop):** **Not executed by agent** (no webcam/live desktop control). Follow `DEMO_GUIDE.md`.
+- ⏳ **Public deployment (Vercel / GitHub Pages) & GitHub remote push:** Configs committed; **not deployed or pushed** until approved by user.

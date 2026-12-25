@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://floravision.ai/schemas/gesture-rule.schema.json",
+  "title": "FloraVision Gesture Rule",
+  "description": "Language-independent schema for safe, declarative gesture-to-action rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "gesture", "action", "enabled", "cooldownMs"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "gesture": {
+      "type": "string",
+      "enum": [
+        "Open Palm",
+        "Fist",
+        "Peace Sign",
+        "Thumbs Up",
+        "One Finger",
+        "Rock Sign",
+        "Pinch"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "spawn_flower",
+        "grow_selected",
+        "release_butterflies",
+        "companion_celebrate",
+        "companion_wave",
+        "companion_jump",
+        "companion_dance",
+        "pause_effects",
+        "select_object",
+        "petal_burst",
+        "reset_garden"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "cooldownMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 30000
+    }
+  }
+}

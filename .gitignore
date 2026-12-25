@@ -83,3 +83,11 @@ captures/
 exports/
 *.local.json
 credentials*.json
+
+# Web app build/runtime artifacts (copied at build time)
+web/node_modules/
+web/dist/
+web/public/wasm/
+web/playwright-report/
+web/test-results/
+logs/

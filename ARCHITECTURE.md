@@ -1,50 +1,62 @@
-# FloraVision AI — Architecture
+# FloraVision AI 3.0 — Architecture
 
-## High-Level Data Flow
+## Two Connected Editions + Shared Specifications
 
 ```text
-OpenCV VideoCapture (QThread: CameraWorker)
-        │  cv2.flip(frame, 1)  [mirrored selfie view]
-        ▼
-FeatureController.snapshot()  [atomic RLock read]
-        │
-        ├──[needs_faces]──▶ FaceDetector (BlazeFace Tasks VIDEO, lazy-init)
-        │                        │  FaceBox + 6 keypoints + track_id
-        │                        ▼
-        │                   FlowerEffects.apply_floral_crown() (tilt-aligned BGRA ROI patch)
-        │
-        └──[needs_hands]──▶ HandTracker (HandLandmarker Tasks VIDEO)
-                                 │  21 landmarks
-                                 ▼
-                            HandIdentityTracker (palm-distance + handedness track_id)
-                                 │
-                                 ├──▶ FingerCounter (scale-invariant 0–10, attaches track_id)
-                                 ├──▶ GestureRecognizer (reuses FingerCounter, per-track smoother)
-                                 │
-                                 ├──[is_air_canvas]─────▶ AirCanvas (cmd queue + dirty-ROI blend)
-                                 ├──[is_virtual_mouse]──▶ VirtualMouse (Dry-Run / PyAutoGUI safe FSM)
-                                 └──[visual effects]────▶ FlowerEffects (ROI blossoms / Petal particles)
-        │
-        ▼
-QImage (RGB888 .copy())  ──[bounded _frame_ack gate]──▶ MainWindow / PreviewWidget
+                       ┌──────────────────────────────────┐
+                       │             shared/              │
+                       │  • schemas/gesture-rule.schema   │
+                       │  • gesture-specifications/*.json │
+                       │  • test-fixtures/landmark-*.json │
+                       └────────┬────────────────┬────────┘
+                                │                │
+              Contract tests    ▼                ▼   Contract tests + runtime
+   ┌───────────────────────────────┐  ┌────────────────────────────────┐
+   │  FloraVision Studio (Python)  │  │   FloraVision Web (TypeScript) │
+   │  PySide6 + OpenCV + MediaPipe │  │  React 19 + R3F + GSAP + WASM  │
+   │  8 Native Modes + OS Mouse    │  │  Landing + Garden + Composer   │
+   └───────────────────────────────┘  └────────────────────────────────┘
 ```
 
-## Concurrency & Thread-Safety Model
+*Note:* Python and TypeScript share **language-independent JSON schemas, specifications, and normalized test fixtures** — they do not falsely claim to share executable runtime code.
 
-1. **Camera Thread Isolation:** All OpenCV capture, MediaPipe inference, rendering, and `QImage` creation execute on `CameraWorker` (`QThread`), never on the Qt GUI thread.
-2. **Bounded Frame Queue:** `_frame_ack` (`threading.Event`) is cleared on emit and set by `MainWindow` once `PreviewWidget.set_frame()` finishes rendering, preventing Qt event-queue backlog on slow laptops. It is always re-set in `_cleanup()` and `stop()` to prevent deadlocks.
-3. **Feature Gating:** `FeatureController` stores the active `FeatureMode`, `magic_intensity`, and a monotonic `version` counter under an `RLock`. `CameraWorker` snapshots it once per frame, executing only required detectors (Face mode skips HandTracker; Hand modes skip FaceDetector).
-4. **Air Canvas Command Queue:** GUI actions (`enqueue_color`, `enqueue_brush_thickness`, `enqueue_clear`) push commands into a `SimpleQueue` drained by the worker thread at the start of `process_frame()`, reinforced by an `RLock` around `_canvas` so synchronous PNG export and unit tests are also safe. `CameraManager` owns `AirCanvas` so artwork survives mode changes and camera stop/restart.
-5. **Virtual Mouse Safety:** Protected by an `RLock` and explicit state machine (`DISARMED` → `ARMING` → `ARMED`, or `PREVIEW`). Switching modes, stopping/failing the camera, pressing `Esc`, pressing `Ctrl+Shift+F12`, or triggering any backend error immediately releases held mouse buttons and disarms.
-6. **Lazy Model Loading & Cleanup:** `FaceDetector` initializes only when `FACE_DETECTION` mode is first selected. Both detectors close deterministically inside `CameraWorker._cleanup()`.
+---
 
-## Key Optimization Choices
+## Web Edition Pipeline (`web/`)
 
-- **ROI-Clipped Glows & Blossoms:** Replaces 3× full-frame copies per flower with a single tight hand bounding box ROI + clipped glow patches (`52.86 ms → 2.95 ms` for 10 tips at 1280×720).
-- **Empty-Canvas Fast Path & Dirty-BBox Integer Blending:** Skips compositing entirely when empty (`54.95 ms → 0.001 ms`), and blends painted regions using an `opaque` (`alpha==255`) copy + `uint16` fixed-point AA path (`57.97 ms → 3.43 ms`).
-- **BGRA Crown Patch with Integer Masked Blending:** Renders the crown once onto a compact local patch, rotates for eye-estimated head tilt, and composites only nonzero alpha pixels (`29.68 ms → 9.87 ms`).
-- **Localized Petal Particle Rendering:** Draws curved teardrop petals onto tight individual ROIs (`4.98 ms → 1.12 ms` for 80 petals).
+```text
+Landing Page (lazy LandingScene 3D Canvas, zero ML model download)
+   │
+   ▼  "Enter Studio"
+StudioShell (lazy Studio chunk; stops camera tracks cleanly on exit)
+   ├── Optional Live Camera (explicit click only)
+   │     BrowserHandEngine (dynamic import @mediapipe/tasks-vision, GPU→CPU fallback)
+   │     → mirrored landmarks → HandIdentityTracker (trackId) → GestureEventEngine
+   │     → RuleCooldownTracker → safe ACTION_REGISTRY → Zustand store
+   ├── Gesture Garden (R3F floating island, raycast drag, InstancedMesh petals, max 40 flowers)
+   ├── Character Playground (Bloom, Sprout, Lumi, Nimbus — delta-time FSM)
+   ├── Gesture Composer (schema validator + IndexedDB persistence + JSON import/export)
+   ├── Web Air Canvas (5 brushes, bounded 30-step undo/redo, PNG export)
+   ├── Gesture Trainer (P1 experimental nearest-centroid, temporal 70/30 eval split)
+   └── Developer Lab (genuine measured telemetry, fixture replay, Clear Local Data)
+```
 
-## Resource Paths & Packaging
+### Key Engineering Decisions
+- **Lazy ML Loading:** `mediapipe-vendor.js` (136.7 kB raw / 40.9 kB gzip) and `hand_landmarker.task` (7.8 MB) never load on the initial landing page.
+- **No Fake Workers:** Browser hand inference explicitly uses a throttled, bounded latest-frame `requestAnimationFrame` loop decoupled from Three.js rendering FPS (default target 20 Hz inference ceiling).
+- **WASM Build Copy:** `web/scripts/copy-wasm.mjs` copies `@mediapipe/tasks-vision/wasm/*` into `web/public/wasm/` during `dev`/`build` so Git history avoids 33 MB of duplicated `node_modules` binaries.
+- **No Per-Frame React Re-renders:** Companion motion, petals, butterflies, and hero bloom animate inside R3F `useFrame` via mutable refs.
 
-`src/core/logging_config.resource_path()` checks `sys._MEIPASS` first (PyInstaller bundles) and falls back to the project root for source runs. Writable logs go under `get_writable_dir("logs")`.
+---
+
+## Desktop Edition Pipeline (`src/`, Python)
+
+```text
+OpenCV VideoCapture (QThread: CameraWorker) → Mirror → FeatureController.snapshot()
+  ├── [needs_faces] FaceDetector (BlazeFace Tasks VIDEO, lazy-init) → Tilt-aligned Crown ROI
+  └── [needs_hands] HandTracker → HandIdentityTracker → FingerCounter → GestureRecognizer
+        ├── AirCanvas (SimpleQueue + RLock + empty fast path + dirty-bbox uint8/uint16 blend)
+        ├── VirtualMouse (Dry-Run default, FAILSAFE=True, 2s countdown, Esc + Ctrl+Shift+F12)
+        └── FlowerEffects (ROI-clipped blossoms & delta-time petal particles)
+  → QImage.copy() → bounded _frame_ack Event → PySide6 PreviewWidget
+```

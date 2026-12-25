@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "notes": "Language-independent gesture semantics shared conceptually between FloraVision Studio (Python) and FloraVision Web (TypeScript).",
+  "gestures": [
+    {
+      "id": "fist",
+      "label": "Fist",
+      "emoji": "✊",
+      "fingers": { "Thumb": false, "Index": false, "Middle": false, "Ring": false, "Pinky": false },
+      "desktopRole": "Recognized; stops Flower Magic spawning",
+      "webGardenRole": "Pauses active ambient effects"
+    },
+    {
+      "id": "open_palm",
+      "label": "Open Palm",
+      "emoji": "✋",
+      "fingers": { "Thumb": true, "Index": true, "Middle": true, "Ring": true, "Pinky": true },
+      "desktopRole": "Recognized; bursts Flower Magic petals",
+      "webGardenRole": "Plants a seed at the pointer/palm position"
+    },
+    {
+      "id": "peace_sign",
+      "label": "Peace Sign",
+      "emoji": "✌️",
+      "fingers": { "Thumb": false, "Index": true, "Middle": true, "Ring": false, "Pinky": false },
+      "desktopRole": "Recognized (excluded from Air Canvas drawing)",
+      "webGardenRole": "Releases luminous butterflies"
+    },
+    {
+      "id": "thumbs_up",
+      "label": "Thumbs Up",
+      "emoji": "👍",
+      "fingers": { "Thumb": true, "Index": false, "Middle": false, "Ring": false, "Pinky": false },
+      "desktopRole": "Recognized",
+      "webGardenRole": "Companion jumps & celebrates"
+    },
+    {
+      "id": "one_finger",
+      "label": "One Finger",
+      "emoji": "👆",
+      "fingers": { "Thumb": false, "Index": true, "Middle": false, "Ring": false, "Pinky": false },
+      "desktopRole": "Recognized; activates Air Canvas drawing",
+      "webGardenRole": "Grows and blooms the selected flower"
+    },
+    {
+      "id": "rock_sign",
+      "label": "Rock Sign",
+      "emoji": "🤘",
+      "fingers": { "Thumb": false, "Index": true, "Middle": false, "Ring": false, "Pinky": true },
+      "desktopRole": "Recognized (excluded from Air Canvas drawing)",
+      "webGardenRole": "Triggers vibrant petal burst"
+    },
+    {
+      "id": "pinch",
+      "label": "Pinch",
+      "emoji": "🤏",
+      "pinchRatioThresholdDown": 0.36,
+      "pinchRatioThresholdUp": 0.48,
+      "desktopRole": "Virtual Mouse click / double-click / drag",
+      "webGardenRole": "Select, move & release garden objects or companion"
+    }
+  ]
+}

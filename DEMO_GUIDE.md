@@ -1,41 +1,44 @@
-# FloraVision AI — Demo & Manual Acceptance Checklist
+# FloraVision AI 3.0 — Demo & Manual Acceptance Guide
 
-Use this guide for live demonstrations (academic reviews, hackathons, exhibitions) and for manual hardware verification of items the automated suite cannot test (physical webcam & real OS desktop cursor).
+## Part 1 — FloraVision Web Demo (`web/`)
 
-## Pre-Demo Setup
-1. Close any app holding the webcam (Zoom, Teams, Windows Camera).
-2. Double-click `launch_flora.bat` (or run `.\.venv\Scripts\python.exe main.py`).
-3. Stand/sit in even front lighting ~50–80 cm from the webcam.
-4. Click **▶ Start Camera** and confirm the status pill turns **● Camera active (Live)** and **FPS** updates.
+Start locally:
+```bash
+cd web
+npm run dev
+```
+
+### Camera-Free Demo Flow (No Webcam Required)
+1. **Landing Page:** Verify **The world is at your fingertips.**, moving 3D hero bloom + **Bloom**, **Sprout**, **Lumi**, Pause/Play motion toggle, scroll to **Companions** and test pose buttons (`Wave`, `Jump`, `Dance`, `Celebrate`, `Sleep`), test **Section 4** deterministic gesture preview buttons.
+2. **Gesture Garden:** Click **Enter Studio** → press **`1`** (Plant Seed), click a flower to drag it, press **`2`** (Grow), **`3`** (Butterflies), **`4`** (Celebrate), **`+`/`-`** (Scale), **`0`** (Pause), and **Play Sample Gestures**.
+3. **Companions Playground:** Switch between **Bloom**, **Sprout**, **Lumi**, **Nimbus**, click the floor ring to guide them, click the companion directly to pick up & drop.
+4. **Gesture Composer:** Create a custom rule, test conflict warning when duplicating a gesture, export JSON, test invalid JSON rejection, reload page to confirm IndexedDB persistence.
+5. **Web Air Canvas:** Try `Classic`, `Neon`, `Floral`, `Particle`, and `Rainbow` brushes, test **Eraser**, **Undo/Redo**, and **PNG** export.
+6. **Gesture Trainer *(P1)*:** Capture 5+ samples (synthetic or live), train nearest-centroid profile, inspect hold-out evaluation count & accuracy, test prediction.
+7. **Developer Lab:** Replay shared JSON fixtures (`SYNTHETIC` labeled), confirm **21-Landmark Inspector** renders dots, confirm unavailable live metrics read **N/A**, test **Clear Local Data**.
+
+### Live Webcam Check (Manual Hardware Required)
+- Click **Enable Live Camera** inside Studio.
+- Verify browser asks permission only on click (never on initial page load).
+- Verify mirrored webcam preview appears in the bottom-left sidebar, **Developer Lab** switches to `Live Camera` with real latency/FPS/track IDs.
+- Test **Open Palm**, **One Finger**, **Peace Sign**, **Thumbs Up**, **Pinch**, and **Two-hand expansion**.
+- Click **Stop Camera** or return **Home** and confirm webcam LED turns off.
 
 ---
 
-## 8-Feature Live Demonstration Checklist
+## Part 2 — FloraVision Studio Desktop Demo (Windows, `main.py`)
 
-- [ ] **1. Hand Tracking:** Show right hand → 21 landmarks & `"Right Hand"` badge appear; add left hand → both tracked smoothly; cross/swap hands and confirm labels remain stable.
-- [ ] **2. Finger Counting:** Count 0 → 1 → 2 → 3 → 4 → 5 on one hand, then add second hand to reach 10. Confirm **FINGERS** matches real finger count.
-- [ ] **3. Flower Fingers:** Raise 1, 3, and 5 fingers → blossoms appear *only* on raised tips, rotate smoothly, follow hands near all 4 frame edges without clipping, and disappear when folded.
-- [ ] **4. Flower Magic Effects:** Open palm → petal burst releases; wave palm gently → petals scatter with velocity; close fist → new petals stop while existing petals drift & fade. Adjust **Petal Intensity** slider and test **Clear Petals**.
-- [ ] **5. Face Detection & Floral Crown:** Look straight ahead → golden floral crown sits above forehead. Tilt head left/right → crown tilts smoothly. Move out of frame → crown disappears cleanly. (Optional: test with 2 faces.)
-- [ ] **6. Gesture Recognition:** Hold each pose ~1 second: ✊ Fist, ✋ Open Palm, ✌️ Peace Sign, 👍 Thumbs Up, 👆 One Finger, 🤘 Rock Sign. Confirm steady labels without flicker.
-- [ ] **7. Air Canvas:**
-  - [ ] Raise **only** index finger → strokes follow fingertip smoothly.
-  - [ ] Form Rock Sign (index+pinky) and Peace Sign (index+middle) → **no** accidental lines drawn.
-  - [ ] Switch through multiple color swatches (only active swatch bordered) and **Eraser**.
-  - [ ] Adjust **Size** slider, test **Save PNG** (transparent) and **Save w/ Cam** (composited), and verify saved PNGs open correctly.
-  - [ ] Switch to another mode and back → strokes remain intact until **Clear**.
+Start locally with `launch_flora.bat` (or `.\.venv\Scripts\python.exe main.py`).
+
+- [ ] **1. Hand Tracking:** 1 & 2 hands, swap hands, confirm stable badges.
+- [ ] **2. Finger Counting:** Count 0 → 5 → 10.
+- [ ] **3. Flower Fingers:** Blossoms strictly on raised tips; safe at all 4 edges.
+- [ ] **4. Flower Magic Effects:** Open palm bursts, wave scatters, fist stops spawning.
+- [ ] **5. Face Detection & Floral Crown:** Face crown tracks smoothly with head tilt; vanishes when face leaves.
+- [ ] **6. Gesture Recognition:** Fist, Open Palm, Peace Sign, Thumbs Up, One Finger, Rock Sign.
+- [ ] **7. Air Canvas:** Index-only draws (Rock/Peace ignored), 6 colors, Eraser, Size slider, **Save PNG** / **Save w/ Cam**, Clear.
 - [ ] **8. Virtual Mouse (Safe Procedure):**
-  - [ ] Confirm initial state is **Disarmed (Safe)** and **Dry-Run Preview** is checked.
-  - [ ] Click **Enable Mouse** → move index fingertip and pinch inside active box; verify reticle updates and OS cursor does **not** move.
-  - [ ] Press **`Esc`** → immediately returns to **Disarmed (Safe)**.
-  - [ ] *(Optional live OS test)* Open a blank Notepad/folder window away from important buttons. Uncheck **Dry-Run Preview**, click **Enable Mouse**, wait 2s countdown, move cursor slightly, test one quick pinch click, then press **`Ctrl+Shift+F12`** while another window has focus and confirm immediate disarm!
-  - [ ] Confirm stopping the camera or switching modes while armed immediately disarms Virtual Mouse.
-
----
-
-## Camera & Window Reliability Checks
-- [ ] Test **Stop Camera** → webcam LED turns off, telemetry resets to standby (`0`, `—`, `None`, `—`).
-- [ ] Restart camera twice in a row → no lock error or crash.
-- [ ] Test `F11` fullscreen preview and `Esc` exit.
-- [ ] Resize window smaller (`~1024×768`) and maximize (`1920×1080`) → no clipped buttons or overlapping labels.
-- [ ] Close app while camera is running → webcam releases cleanly (LED turns off).
+  1. Confirm default **Disarmed (Safe)** and **Dry-Run Preview** checked.
+  2. Click **Enable Mouse**, verify reticle moves with zero OS cursor movement, press **`Esc`** to disarm.
+  3. *(Optional live OS test)* Open a blank Notepad window, uncheck Dry-Run Preview, click **Enable Mouse**, wait 2s countdown, move slightly + quick pinch click, then press **`Ctrl+Shift+F12`** while another window is focused to confirm global emergency stop.
+- [ ] Close app while camera is running → webcam LED turns off cleanly.

@@ -1,33 +1,33 @@
 # FloraVision AI — Handover Notes
 
-## Current State (`v0.2.0`)
-- All **8 features** are implemented, wired into the PySide6 UI via `FeatureController`, and backed by **154 automated tests** (unit, regression, mocked integration, local model smoke tests, and offscreen Qt UI checks).
-- Both MediaPipe models (`hand_landmarker.task` and `blaze_face_short_range.tflite`) are cached locally in `assets/models/` and verified offline.
-- Local Git repository initialized at project root with baseline commit `2f8e477`. **Nothing has been pushed to any remote.**
+## Current State
+- **`master` (`db967d0`)**: Clean, preserved **FloraVision Studio v0.2.0** (Python/PySide6 desktop app, 154 baseline tests).
+- **`floravision-3`**: Upgraded **FloraVision AI 3.0 — Beyond Touch** containing:
+  - Preserved desktop app + new cross-language fixture test (**155/155 Python tests**)
+  - `shared/` JSON schema, gesture specification & normalized 21-point fixtures
+  - Complete `web/` edition (Landing Page, Gesture Garden, 4 companions, Gesture Composer, Web Air Canvas, experimental Gesture Trainer, Developer Lab, lazy MediaPipe Tasks Vision engine)
+  - GitHub Actions CI (`.github/workflows/ci.yml`), GitHub Pages deploy workflow (`.github/workflows/deploy-pages.yml`), `web/vercel.json`, governance docs (`CONTRIBUTING.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`), and 6 real Chromium screenshots in `docs/screenshots/`.
+- **Nothing has been pushed to any remote repository or deployed publicly yet.**
 
-## Verification Status vs Remaining Manual Steps
-- **Verified automatically:**
-  - `.venv` integrity (`Python 3.15.0`, `pip check` clean, all imports ok)
-  - 154/154 unit/integration/UI tests (`unittest` & `pytest`)
-  - Real local MediaPipe model load & blank-frame inference for both HandLandmarker & BlazeFace
-  - `compileall` across `main.py`, `config`, `src`
-  - Offscreen `MainWindow` startup/shutdown (`exit code 0`)
-  - Synthetic 1280×720 rendering benchmarks
-- **Pending manual user verification (requires physical webcam & visible desktop):**
-  - Run `DEMO_GUIDE.md` end-to-end with a real webcam and confirm visual quality, real webcam FPS, face detection + head-tilt crown alignment, and safe live Virtual Mouse control including `Ctrl+Shift+F12` global stop while unfocused.
-- **Standalone PyInstaller packaging (`FloraVision.spec`):**
-  - PyInstaller `>= 6.21.0` supports Python 3.15 officially, including lazy-import hooks.
-  - PyInstaller is **not yet installed** in `.venv` to keep the working environment clean and avoid large build artifacts inside OneDrive. To build later (preferably pointing `--workpath` and `--distpath` outside OneDrive):
-    ```powershell
-    .\.venv\Scripts\python.exe -m pip install "pyinstaller>=6.21.0"
-    .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --workpath "$env:TEMP\fv_build" --distpath "$env:TEMP\fv_dist" FloraVision.spec
-    ```
-    Then test `"$env:TEMP\fv_dist\FloraVisionAI\FloraVisionAI.exe"` independently of `.venv`.
-
-## Quick Resume Commands
+## Exact Commands to Resume / Verify
 ```powershell
-git status
-git log --oneline -n 10
+# Desktop Studio
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
 .\launch_flora.bat
+
+# Web Edition
+cd web
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+npm run e2e
+npm run dev
 ```
+
+## Optional Next Steps (P2 / Future)
+- Live physical webcam QA on both editions (`DEMO_GUIDE.md`).
+- Merge `floravision-3` into `master` and push to GitHub once approved.
+- Deploy `web/` on Vercel or GitHub Pages.
+- Optional Windows `.exe` build via PyInstaller `>= 6.21.0` using `FloraVision.spec` (build with `--workpath` / `--distpath` outside OneDrive).
+- Optional future P2 items: temporal gesture recognition, rigged glTF character animation blending, experimental 3D ribbon drawing, PWA offline service worker.

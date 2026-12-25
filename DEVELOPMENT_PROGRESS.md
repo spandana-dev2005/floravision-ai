@@ -1,29 +1,27 @@
 # FloraVision AI — Development Progress
 
-Tracking document for autonomous integration, bug fixes, feature completion, optimization, testing, and Windows delivery.
+## Release `v3.0.0 — Beyond Touch` (branch `floravision-3`)
 
-## Status Summary
-
-| Phase | Description | Status | Notes |
+| Priority | Item | Status | Verification |
 | :--- | :--- | :--- | :--- |
-| Phase 0 | Environment verification & baseline protection | Completed | `.venv` healthy (Python 3.15.0, PySide6 6.12.0, OpenCV 5.0.0.93, MediaPipe 1.2.0, NumPy 2.5.4, Pillow 13.0.0, PyAutoGUI 0.9.54, pytest 9.1.1). Baseline unittest: 112/112 passed. Local git repo initialized (`2f8e477`). |
-| Phase 1 | Fix existing bugs & technical debt | Completed | Swatch QSS fix, flower Y-clamp fix, AirCanvas command queue + RLock, ROI rendering, empty-canvas skip, stable hand IDs, Rock Sign exclusion, stale telemetry reset, thin deprecation wrappers. |
-| Phase 2 | Real feature mode architecture | Completed | `src/core/feature_controller.py` with 8 `FeatureMode` entries, lazy face detector, exclusive interactive modes. |
-| Phase 3 | Face Detection & Floral Crown | Completed (Verification required) | Hardened atomic downloader, downloaded `blaze_face_short_range.tflite` (TFL3 verified), keypoints + head-tilt crown, wired into `CameraWorker` + UI, tests passing. Live webcam check pending user. |
-| Phase 4 | Flower Magic Effects | Completed (Verification required) | Delta-time petal particle engine, open-palm + velocity bursts, wind/gravity/fade, cap, intensity slider, ROI petals, tests passing. Live webcam check pending user. |
-| Phase 5 | Virtual Mouse | Completed (Verification required) | Replaceable backend (`PyAutoGUIBackend` enforcing `FAILSAFE=True`), default Disarmed + Dry-Run Preview, countdown, pinch hysteresis, click/double-click/drag, `Esc` + Windows `Ctrl+Shift+F12` stop, mocked tests passing. Live desktop test pending user. |
-| Phase 6 | Existing feature improvements | Completed (Verification required) | Air Canvas 6 colors, brush size slider, live reticle, resize preserve, transparent & camera PNG export; `GestureRecognizer` reuses `FingerCounter` + per-track smoother. |
-| Phase 7 | UI/UX redesign & local assets | Completed | Botanical AI theme, SVG logo & camera placeholder, `app_icon.png`/`.ico`, camera & resolution selectors, contextual toolbars, 5 telemetry cards incl. FPS, accessible keyboard focus & `F11` fullscreen. |
-| Phase 8 | Camera reliability & performance | Completed | Bounded `_frame_ack` gate, auto-probe camera selector, ROI glow/crown/petal & integer Air Canvas blend optimizations (16×–18× speedup on synthetic 1280×720 frames). |
-| Phase 9 | Privacy, offline & logging | Completed | Rotating local log (`logs/floravision.log`, no frames/PII), both models cached locally, verified offline init. |
-| Phase 10 | Comprehensive testing & verification | Completed | 154/154 passing in both `unittest` (0.818s) and `pytest` (3.34s). `pip check`, `compileall`, and offscreen `MainWindow` startup/shutdown clean. |
-| Phase 11 | Documentation & repo cleanup | Completed | Rewrote `README.md`; added `ARCHITECTURE.md`, `USER_GUIDE.md`, `TEST_REPORT.md`, `CHANGELOG.md`, `DEMO_GUIDE.md`, `HANDOVER.md`; removed 5 stale `test*.txt` logs. |
-| Phase 12 | Windows packaging & delivery | Completed (Optional `.exe` build deferred) | Added `launch_flora.bat`, `setup_windows.bat`, `requirements-lock.txt`, and `FloraVision.spec` (PyInstaller ≥ 6.21.0 supports Python 3.15). Build command documented in `HANDOVER.md` to avoid installing build tools into `.venv` or syncing large `dist/` folders via OneDrive. |
+| Baseline | Preserve Desktop Studio v0.2.0 (`master` `db967d0`) | Completed | 155/155 Python unittest + `pip check` clean |
+| P0 | Shared JSON schemas, specs & cross-language fixtures (`shared/`) | Completed | Verified by both Python `unittest` & TS `vitest` |
+| P0 | Immersive 8-section Landing Page (GSAP + R3F + Pause/Play + Skip Intro) | Completed | Playwright + rendered screenshot verified |
+| P0 | Original animated companion **Bloom** (+ 3 companions) | Completed | FSM unit tests + rendered screenshots |
+| P0 | Real browser hand-tracking engine (`@mediapipe/tasks-vision`, lazy, GPU→CPU) | Completed | Typecheck/build/bundle verified; live webcam check pending |
+| P0 | Typed `GestureEventEngine` + `HandIdentityTracker` | Completed | Vitest unit tests passing |
+| P0 | Flagship 3D **Gesture Garden** (persistent flowers, max 40, drag, butterflies) | Completed | Store tests + Playwright + screenshot verified |
+| P0 | **Gesture Composer** validated JSON rule engine + IndexedDB | Completed | Unit tests + Playwright invalid JSON rejection verified |
+| P0 | Camera-free **Demo Mode** (mouse/touch/keyboard + sample playback) | Completed | Playwright E2E verified |
+| P0 | **Developer Lab** (real metrics, fixture replay, landmark SVG, Clear Data) | Completed | Playwright E2E + screenshot verified |
+| P0 | GitHub Actions CI, Pages deploy, Vercel config, governance docs | Completed | Workflows & configs committed |
+| P1 | Additional companions (**Sprout**, **Lumi**, **Nimbus**) | Completed | Rendered in Landing & Playground |
+| P1 | **Web Air Canvas** (5 brushes, undo/redo, PNG export, gesture draw) | Completed | Tab & UI verified |
+| P1 | Experimental **Custom Gesture Trainer** (nearest-centroid, temporal split) | Completed | Unit test + Playwright synthetic train flow verified |
+| P1 | Accessibility (landmarks, skip link, `:focus-visible`, reduced-motion, pause) | Completed | Implemented; manual screen-reader audit optional |
+| P2 | Temporal sequence gestures / WebGL 3D ribbon drawing / PWA / `.exe` build | Deferred | Documented as future scope; not claimed complete |
 
-## Verified Benchmarks (1280×720 Synthetic Frames)
-
-- `FlowerEffects.apply_fingertip_blossoms` (10 tips): **52.86 ms → 2.95 ms** (~17.9× faster)
-- `AirCanvas.process_frame` (empty canvas): **54.95 ms → 0.001 ms** (skipped)
-- `AirCanvas.process_frame` (stroke, 500×300 bbox): **57.97 ms → 3.43 ms** (~16.7× faster)
-- `FlowerEffects.apply_floral_crown` (1 large 384px tilted face): **29.68 ms → 9.87 ms** (3.0× faster)
-- `FlowerEffects.apply_petal_particles` (80 petals): **4.98 ms → 1.12 ms** (4.4× faster)
+## Pending User Actions
+1. Review branch `floravision-3` and approve merging to `master` & pushing to GitHub.
+2. Perform manual live webcam verification for both **FloraVision Web** and **FloraVision Studio** (`DEMO_GUIDE.md`).
+3. Deploy `web/` to Vercel or enable GitHub Pages (`GitHub Actions` source).
