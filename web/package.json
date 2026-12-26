@@ -2,7 +2,7 @@
   "name": "floravision-web",
   "private": true,
   "version": "5.2.0",
-  "description": "FloraVision AI 5.1 — Signature Edition: downscaled offscreen inference, rVFC real frame-drop telemetry, zero-render perceptionBus, 3D-aware thumb consensus, articulated 3D landmark hand landing page, and 6 dark engineering studio modules.",
+  "description": "FloraVision AI 5.2 — Final Release Candidate: privacy-first touchless interaction platform with perceptionBus + 320ms TTL tracking cleanup, 30Hz offscreen inference presets, 3D thumb consensus, holographic wireframe 3D hero, and 6 dark engineering studio modules.",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-wasm.mjs",

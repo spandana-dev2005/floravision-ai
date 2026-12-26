@@ -1,4 +1,4 @@
-# FloraVision AI 5.0 — Privacy & Security
+# FloraVision AI 5.2 — Privacy & Security
 
 ## Local-First Guarantee
 - **Zero cloud inference:** Both **FloraVision Web** (`@mediapipe/tasks-vision` WASM) and **FloraVision Studio** (Python MediaPipe Tasks) process video exclusively on the user's device.

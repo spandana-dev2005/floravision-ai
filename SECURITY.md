@@ -15,9 +15,9 @@ FloraVision AI performs **100% local, on-device computer vision** in both editio
 - Held mouse buttons release automatically on tracking loss, mode switch, stop, error, or shutdown.
 
 ## Web Rule Engine Safety
-- Gesture Composer rules validate strictly against `shared/schemas/gesture-rule.schema.json`.
+- Automation Lab rules validate strictly against `shared/schemas/gesture-rule.schema.json`.
 - Actions execute exclusively from the allow-listed `ACTION_REGISTRY`; arbitrary JavaScript/Python evaluation is prohibited.
-- Local storage (IndexedDB) can be wiped anytime from **Developer Lab → Clear Local Data**.
+- Local storage (IndexedDB) can be wiped anytime from **Intelligence Lab → Clear All Local Data**.
 
 ## Reporting a Vulnerability
 Please report security issues privately through GitHub Security Advisories (once the repository is published) rather than posting exploits in public issues.

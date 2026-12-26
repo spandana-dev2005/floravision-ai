@@ -2,7 +2,7 @@ name: FloraVision CI
 
 on:
   push:
-    branches: [master, main, floravision-3]
+    branches: [master, main, floravision-5-2]
   pull_request:
     branches: [master, main]
 
@@ -52,3 +52,12 @@ jobs:
         run: npm run test
       - name: Production build
         run: npm run build
+      - name: Verify runtime models and WASM assets in dist
+        run: |
+          test -f dist/index.html
+          test -f dist/icons/floravision-logo.svg
+          test -f dist/models/hand_landmarker.task
+          test -f dist/models/blaze_face_short_range.tflite
+          test -f dist/wasm/vision_wasm_internal.wasm
+          test -f dist/wasm/vision_wasm_internal.js
+          echo "All runtime assets verified in dist/"

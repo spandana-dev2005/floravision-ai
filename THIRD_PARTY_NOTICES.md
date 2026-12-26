@@ -22,4 +22,4 @@ FloraVision AI integrates the following open-source libraries and pretrained mod
 - **Lucide React** — ISC
 - **@mediapipe/tasks-vision** (WASM runtime copied locally at build time; local models `hand_landmarker.task` & `blaze_face_short_range.tflite`) — Apache License 2.0 (Google)
 - **Vitest & Playwright** — MIT / Apache-2.0
-- **Google Fonts** (`Fraunces`, `Plus Jakarta Sans`, `JetBrains Mono`) — SIL Open Font License 1.1
+- **Google Fonts** (`Inter`, `JetBrains Mono`) — SIL Open Font License 1.1
