@@ -119,10 +119,11 @@ export function VisionStudio({
         ctx.restore();
       }
 
-      // Read directly from zero-render perceptionBus for smooth display refresh
-      const live = perceptionBus.get();
-      const activeHands = live.source !== 'none' ? live.hands : handsRef.current;
-      const activeFaces = live.source !== 'none' ? live.faces : facesRef.current;
+      // Read fresh landmarks (auto-expires stale live frames after 320ms TTL)
+      const live = perceptionBus.getFresh(now);
+      const isLiveBus = meta.isLive || live.source === 'live';
+      const activeHands = live.source !== 'none' ? live.hands : (isLiveBus ? [] : handsRef.current);
+      const activeFaces = live.source !== 'none' ? live.faces : (isLiveBus ? [] : facesRef.current);
 
       // Draw Face bounding boxes + 6 BlazeFace keypoints
       if (faceTrackingOn) {
@@ -363,7 +364,11 @@ export function VisionStudio({
               </div>
             ))
           ) : (
-            <p style={{ fontSize: '0.78rem', color: 'var(--fv-text-muted)' }}>No hand detected yet.</p>
+            <p style={{ fontSize: '0.78rem', color: 'var(--fv-text-muted)' }}>
+              {meta.isLive
+                ? 'No hand in frame — bring hand closer or switch to Performance (384px).'
+                : 'No hand detected yet.'}
+            </p>
           )}
         </section>
 

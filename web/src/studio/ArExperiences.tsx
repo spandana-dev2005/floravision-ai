@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import { Crown, Flower2, Smile, Sparkles, Star, Trees } from 'lucide-react';
 import { useFloraStore, type ArSubMode } from '../app/store';
 import { COMPANIONS, type CompanionId } from '../characters/stateMachine';
@@ -109,8 +109,28 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
   const particlesRef = useRef<Particle[]>([]);
   const smoothCrownRef = useRef<{ x: number; y: number; w: number; tilt: number } | null>(null);
   const compPosRef = useRef({ x: 0.5, y: 0.5 });
+  const lastLiveRef = useRef<{
+    anchors: Array<{ x: number; y: number; r: number; color: string }>;
+    seenAtMs: number;
+  }>({ anchors: [], seenAtMs: 0 });
+  const lastFaceSeenMsRef = useRef(0);
+  const compFadeRef = useRef(0);
   const prevTsRef = useRef(0);
   const lastSpawnRef = useRef(0);
+
+  // Reset transient overlays cleanly when switching AR sub-modes or unmounting
+  useEffect(() => {
+    particlesRef.current = [];
+    lastLiveRef.current = { anchors: [], seenAtMs: 0 };
+    smoothCrownRef.current = null;
+    lastFaceSeenMsRef.current = 0;
+    compFadeRef.current = 0;
+    return () => {
+      particlesRef.current = [];
+      lastLiveRef.current = { anchors: [], seenAtMs: 0 };
+      smoothCrownRef.current = null;
+    };
+  }, [arSubMode, meta.isLive]);
 
   const onRender = useCallback(
     (
@@ -124,13 +144,18 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
       const dt = Math.min(0.06, Math.max(0.001, (nowMs - (prevTsRef.current || nowMs)) / 1000));
       prevTsRef.current = nowMs;
       const t = motionPaused ? 0 : nowMs / 1000;
-      const bus = perceptionBus.get();
-      const hands = bus.source !== 'none' ? bus.hands : handsRef.current;
-      const faces = bus.source !== 'none' ? bus.faces : facesRef.current;
+      const bus = perceptionBus.getFresh(nowMs);
+      const isLiveMode = meta.isLive || bus.source === 'live';
+      const hands = bus.source === 'live' ? bus.hands : (bus.source === 'synthetic' ? bus.hands : (isLiveMode ? [] : handsRef.current));
+      const faces = bus.source === 'live' ? bus.faces : (bus.source === 'synthetic' ? bus.faces : (isLiveMode ? [] : facesRef.current));
 
-      const anchors: Array<{ x: number; y: number; r: number; color: string }> = [];
+      const FADE_OUT_MS = 220;
+      let anchors: Array<{ x: number; y: number; r: number; color: string }> = [];
+      let anchorAlpha = 1;
+
       if (hands.length) {
         for (const hand of hands) {
+          if (hand.landmarks.length < 21) continue;
           const palmSizePx = Math.hypot(
             (hand.landmarks[9].x - hand.landmarks[0].x) * rect.width,
             (hand.landmarks[9].y - hand.landmarks[0].y) * rect.height,
@@ -144,7 +169,19 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
             }
           });
         }
+        lastLiveRef.current = { anchors, seenAtMs: nowMs };
+      } else if (isLiveMode) {
+        // NEVER draw phantom pointer-preview flowers over live webcam when hand is lost!
+        const elapsed = nowMs - lastLiveRef.current.seenAtMs;
+        if (lastLiveRef.current.anchors.length && elapsed >= 0 && elapsed < FADE_OUT_MS) {
+          anchors = lastLiveRef.current.anchors;
+          anchorAlpha = Math.max(0, 1 - elapsed / FADE_OUT_MS);
+        } else {
+          lastLiveRef.current.anchors = [];
+          anchorAlpha = 0;
+        }
       } else {
+        // Explicit camera-free pointer preview only when webcam is inactive
         const pt = mapNormToStage(pointerNormRef.current.x, pointerNormRef.current.y, rect);
         anchors.push(
           { x: pt.x, y: pt.y, r: 22 * dpr, color: PALETTE[0] },
@@ -153,37 +190,58 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
         );
       }
 
-      if (arSubMode === 'flowers') {
+      if (arSubMode === 'flowers' && anchors.length && anchorAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = anchorAlpha;
         anchors.forEach((a, i) => drawBlossom(ctx, a.x, a.y, a.r, a.color, t * 0.6 + i));
+        ctx.restore();
       }
 
       if (arSubMode === 'crown') {
-        let target: { x: number; y: number; w: number; tilt: number };
+        let target: { x: number; y: number; w: number; tilt: number } | null = null;
+        let crownAlpha = 1;
         if (faces.length) {
           const f = faces[0];
           const center = mapNormToStage(f.xMin + f.width * 0.5, f.yMin - f.height * 0.08, rect);
           target = { x: center.x, y: center.y, w: f.width * rect.width * 1.15, tilt: f.tiltDegrees };
+          lastFaceSeenMsRef.current = nowMs;
+        } else if (isLiveMode) {
+          const elapsed = nowMs - lastFaceSeenMsRef.current;
+          if (smoothCrownRef.current && elapsed >= 0 && elapsed < FADE_OUT_MS) {
+            crownAlpha = Math.max(0, 1 - elapsed / FADE_OUT_MS);
+          } else {
+            smoothCrownRef.current = null;
+            crownAlpha = 0;
+          }
         } else {
           const center = mapNormToStage(0.5, 0.34, rect);
           target = { x: center.x, y: center.y, w: Math.min(rect.width, rect.height) * 0.34, tilt: Math.sin(t * 0.8) * 3 };
         }
-        const cur = smoothCrownRef.current;
-        smoothCrownRef.current = cur
-          ? {
-              x: cur.x + (target.x - cur.x) * 0.25,
-              y: cur.y + (target.y - cur.y) * 0.25,
-              w: cur.w + (target.w - cur.w) * 0.22,
-              tilt: cur.tilt + (target.tilt - cur.tilt) * 0.2,
-            }
-          : target;
-        drawCrown(ctx, smoothCrownRef.current.x, smoothCrownRef.current.y, smoothCrownRef.current.w, smoothCrownRef.current.tilt, t);
+        if (target) {
+          const cur = smoothCrownRef.current;
+          smoothCrownRef.current = cur
+            ? {
+                x: cur.x + (target.x - cur.x) * 0.25,
+                y: cur.y + (target.y - cur.y) * 0.25,
+                w: cur.w + (target.w - cur.w) * 0.22,
+                tilt: cur.tilt + (target.tilt - cur.tilt) * 0.2,
+              }
+            : target;
+        }
+        if (smoothCrownRef.current && crownAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = crownAlpha;
+          drawCrown(ctx, smoothCrownRef.current.x, smoothCrownRef.current.y, smoothCrownRef.current.w, smoothCrownRef.current.tilt, t);
+          ctx.restore();
+        }
       }
 
       if (arSubMode === 'butterflies' || arSubMode === 'stars') {
         const kind = arSubMode === 'butterflies' ? 'butterfly' : 'star';
-        if (!motionPaused && nowMs - lastSpawnRef.current > (kind === 'star' ? 60 : 180) && particlesRef.current.length < 64) {
+        const canSpawn = !motionPaused && (!isLiveMode || hands.length > 0);
+        if (canSpawn && anchors.length && nowMs - lastSpawnRef.current > (kind === 'star' ? 60 : 180) && particlesRef.current.length < 64) {
           lastSpawnRef.current = nowMs;
-          const o = anchors[0] ?? mapNormToStage(0.5, 0.5, rect);
+          const o = anchors[0];
           particlesRef.current.push({
             x: o.x + (Math.random() - 0.5) * 36 * dpr,
             y: o.y + (Math.random() - 0.5) * 28 * dpr,
@@ -236,38 +294,45 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
       });
 
       if (arSubMode === 'companions') {
-        const o = anchors[0] ?? mapNormToStage(0.5, 0.5, rect);
-        compPosRef.current.x += ((o.x - rect.x) / Math.max(1, rect.width) - compPosRef.current.x) * 0.12;
-        compPosRef.current.y += ((o.y - rect.y) / Math.max(1, rect.height) - compPosRef.current.y) * 0.12;
-        const pos = mapNormToStage(compPosRef.current.x, compPosRef.current.y, rect);
-        const c = COMPANIONS[selectedCompanion];
-        ctx.save();
-        ctx.translate(pos.x, pos.y + Math.sin(t * 2.5) * 8 * dpr);
-        const g = ctx.createRadialGradient(0, 0, 8 * dpr, 0, 0, 52 * dpr);
-        g.addColorStop(0, `${c.accentColor}66`);
-        g.addColorStop(1, `${c.accentColor}00`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, 52 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = c.primaryColor;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 24 * dpr, 26 * dpr, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(-8 * dpr, -2 * dpr, 3.2 * dpr, 0, Math.PI * 2);
-        ctx.arc(8 * dpr, -2 * dpr, 3.2 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(-7 * dpr, -3 * dpr, 1.2 * dpr, 0, Math.PI * 2);
-        ctx.arc(9 * dpr, -3 * dpr, 1.2 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        const targetAlpha = !isLiveMode || hands.length > 0 ? 1 : 0;
+        compFadeRef.current += (targetAlpha - compFadeRef.current) * (targetAlpha === 0 ? 0.2 : 0.28);
+        if (compFadeRef.current > 0.02) {
+          const o = anchors[0] ?? (isLiveMode ? null : mapNormToStage(0.5, 0.5, rect));
+          if (o) {
+            compPosRef.current.x += ((o.x - rect.x) / Math.max(1, rect.width) - compPosRef.current.x) * 0.14;
+            compPosRef.current.y += ((o.y - rect.y) / Math.max(1, rect.height) - compPosRef.current.y) * 0.14;
+          }
+          const pos = mapNormToStage(compPosRef.current.x, compPosRef.current.y, rect);
+          const c = COMPANIONS[selectedCompanion];
+          ctx.save();
+          ctx.globalAlpha = compFadeRef.current;
+          ctx.translate(pos.x, pos.y + Math.sin(t * 2.5) * 8 * dpr);
+          const g = ctx.createRadialGradient(0, 0, 8 * dpr, 0, 0, 52 * dpr);
+          g.addColorStop(0, `${c.accentColor}66`);
+          g.addColorStop(1, `${c.accentColor}00`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, 52 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = c.primaryColor;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 24 * dpr, 26 * dpr, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-8 * dpr, -2 * dpr, 3.2 * dpr, 0, Math.PI * 2);
+          ctx.arc(8 * dpr, -2 * dpr, 3.2 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(-7 * dpr, -3 * dpr, 1.2 * dpr, 0, Math.PI * 2);
+          ctx.arc(9 * dpr, -3 * dpr, 1.2 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
     },
-    [arSubMode, motionPaused, selectedCompanion],
+    [arSubMode, meta.isLive, motionPaused, selectedCompanion],
   );
 
   return (
@@ -308,10 +373,16 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
               pointerNormRef.current = { x: nx, y: ny };
             }}
           >
-            <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}>
+            <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
               <span className={`fv-badge ${meta.isLive ? 'fv-badge-live' : 'fv-badge-busy'}`}>
                 {meta.isLive ? 'AR Live Aligned' : 'Pointer Preview (No Camera)'}
               </span>
+              {meta.isLive && arSubMode === 'crown' && latestFaces.length === 0 && (
+                <span className="fv-badge fv-badge-busy">Look toward camera for Floral Crown</span>
+              )}
+              {meta.isLive && arSubMode !== 'crown' && latestHands.length === 0 && (
+                <span className="fv-badge fv-badge-busy">Tracking lost — raise a hand</span>
+              )}
             </div>
           </CameraAlignedStage>
 

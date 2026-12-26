@@ -36,7 +36,7 @@ export const PERFORMANCE_PRESETS: Record<PerformancePreset, PresetConfig> = {
     captureH: 480,
     inferW: 384,
     inferH: 216,
-    targetFps: 24,
+    targetFps: 30,
     faceEveryN: 4,
   },
   balanced: {
@@ -45,7 +45,7 @@ export const PERFORMANCE_PRESETS: Record<PerformancePreset, PresetConfig> = {
     captureH: 540,
     inferW: 512,
     inferH: 288,
-    targetFps: 24,
+    targetFps: 30,
     faceEveryN: 3,
   },
   quality: {
@@ -146,6 +146,7 @@ export class BrowserHandEngine {
   private inferWindowCount = 0;
   private lastInferFps: number | null = null;
   private latencies: number[] = [];
+  private latencyScratch: number[] = [];
   private tipTrail: Array<{ x: number; y: number }> = [];
   private readonly identityTracker = new HandIdentityTracker();
   private readonly landmarkSmoother = new HandLandmarkSmoother();
@@ -185,7 +186,7 @@ export class BrowserHandEngine {
     const cfg = PERFORMANCE_PRESETS[this.preset];
     if (!this.inferCanvas) {
       this.inferCanvas = document.createElement('canvas');
-      this.inferCtx = this.inferCanvas.getContext('2d', { alpha: false, desynchronized: true });
+      this.inferCtx = this.inferCanvas.getContext('2d', { alpha: false, willReadFrequently: false });
     }
     if (this.inferCanvas.width !== cfg.inferW || this.inferCanvas.height !== cfg.inferH) {
       this.inferCanvas.width = cfg.inferW;
@@ -210,8 +211,9 @@ export class BrowserHandEngine {
           baseOptions: { modelAssetPath: `${base}models/hand_landmarker.task`, delegate },
           runningMode: 'VIDEO',
           numHands: this.opts.maxHands ?? 2,
-          minHandDetectionConfidence: 0.48,
-          minTrackingConfidence: 0.48,
+          minHandDetectionConfidence: 0.58,
+          minHandPresenceConfidence: 0.58,
+          minTrackingConfidence: 0.52,
         });
 
       try {
@@ -349,10 +351,14 @@ export class BrowserHandEngine {
   private runInference(nowMs: number, presentedFrames?: number): void {
     if (!this.videoEl || !this.landmarker || this.videoEl.readyState < 2) return;
     const cfg = PERFORMANCE_PRESETS[this.preset];
+    // Tolerate 4ms timer jitter so 30Hz (33.3ms) webcams never beat-skip half their frames
     const minInterval = 1000 / cfg.targetFps;
-    if (nowMs - this.lastInferAtMs < minInterval) return;
+    if (nowMs - this.lastInferAtMs < minInterval - 4) {
+      if (presentedFrames !== undefined) this.lastPresentedFrames = presentedFrames;
+      return;
+    }
 
-    // Count REAL missed camera frames when presentedFrames is provided
+    // Count REAL missed camera frames caused by inference lag (not intentional throttle skips)
     if (presentedFrames !== undefined) {
       if (this.lastPresentedFrames >= 0) {
         const delta = presentedFrames - this.lastPresentedFrames;
@@ -392,15 +398,19 @@ export class BrowserHandEngine {
     const t0 = performance.now();
     try {
       const result = this.landmarker.detectForVideo(inferInput, ts);
-      const rawHands = (result.landmarks ?? []).map((lms, idx) => {
-        const cat = result.handednesses?.[idx]?.[0];
-        const mirrored = mirrorHandToSelfie(lms, cat?.categoryName ?? cat?.displayName, true);
-        return {
-          handedness: mirrored.handedness,
-          confidence: cat?.score ?? 1,
-          landmarks: mirrored.landmarks,
-        };
-      });
+      const rawHands = (result.landmarks ?? [])
+        .map((lms, idx) => {
+          const cat = result.handednesses?.[idx]?.[0];
+          const score = cat?.score ?? 1;
+          if (score < 0.55 || lms.length < 21) return null;
+          const mirrored = mirrorHandToSelfie(lms, cat?.categoryName ?? cat?.displayName, true);
+          return {
+            handedness: mirrored.handedness,
+            confidence: score,
+            landmarks: mirrored.landmarks,
+          };
+        })
+        .filter((h): h is NonNullable<typeof h> => h !== null);
 
       const assigned = this.identityTracker.assign(rawHands);
       const activeIds = new Set(assigned.map((h) => h.trackId));
@@ -435,13 +445,15 @@ export class BrowserHandEngine {
         const fRes = this.faceDetector.detectForVideo(inferInput, ts);
         this.cachedFaces = (fRes.detections ?? [])
           .map((d) => mirrorFaceDetectionToSelfie(d, inferW, inferH, true))
-          .filter((f): f is FaceDetectionBox => f !== null);
+          .filter((f): f is FaceDetectionBox => f !== null && f.score >= 0.55);
       }
 
       const latencyMs = performance.now() - t0;
       this.latencies.push(latencyMs);
       if (this.latencies.length > 60) this.latencies.shift();
-      const sorted = [...this.latencies].sort((a, b) => a - b);
+      this.latencyScratch.length = this.latencies.length;
+      for (let i = 0; i < this.latencies.length; i++) this.latencyScratch[i] = this.latencies[i];
+      this.latencyScratch.sort((a, b) => a - b);
 
       this.inferWindowCount += 1;
       const winNow = performance.now();
@@ -458,8 +470,8 @@ export class BrowserHandEngine {
         totalFingers,
         primaryGesture,
         inferenceLatencyMs: latencyMs,
-        medianLatencyMs: percentile(sorted, 0.5),
-        p95LatencyMs: percentile(sorted, 0.95),
+        medianLatencyMs: percentile(this.latencyScratch, 0.5),
+        p95LatencyMs: percentile(this.latencyScratch, 0.95),
         inferenceFps: this.lastInferFps,
         landmarkJitter: jitter,
         videoWidth: vw,

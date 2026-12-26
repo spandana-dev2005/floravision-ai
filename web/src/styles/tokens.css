@@ -1,5 +1,5 @@
 :root {
-  /* FloraVision AI 5.1 — Midnight Navy & Charcoal Engineering Studio */
+  /* FloraVision AI 5.2 — Midnight Navy & Charcoal Engineering Studio */
   --fv-bg: #070c18;
   --fv-bg-elevated: #0e1628;
   --fv-surface: #131c31;
@@ -456,6 +456,39 @@ button, input, select, textarea {
   50% { opacity: 0.4; }
 }
 
+@keyframes fvDataFlow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.fv-pipeline-connector {
+  stroke-dasharray: 6 6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fv-pipeline-connector.animated {
+    animation: fvDataFlow 1.2s linear infinite;
+  }
+}
+
+.fv-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .fv-modules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .fv-modules-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Landing page rhythm */
 .fv-kicker {
   display: inline-block;
@@ -494,16 +527,25 @@ button, input, select, textarea {
   .fv-sidebar,
   .fv-sidebar.collapsed {
     width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    overflow-x: visible;
     border-right: none;
     border-bottom: 1px solid var(--fv-border);
-    padding: 6px 8px;
+    padding: 6px;
   }
   .fv-nav-item {
-    width: auto;
-    white-space: nowrap;
-    padding: 7px 10px;
+    width: 100%;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 4px;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
   }
   .fv-sidebar button[aria-label='Collapse sidebar'],
   .fv-sidebar button[aria-label='Expand sidebar'] {

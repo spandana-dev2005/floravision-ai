@@ -116,6 +116,7 @@ export function LandingPage() {
   const motionPaused = useFloraStore((s) => s.motionPaused);
   const setMotionPaused = useFloraStore((s) => s.setMotionPaused);
   const [demoIdx, setDemoIdx] = useState(1);
+  const [pipeStage, setPipeStage] = useState(0);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -172,6 +173,13 @@ export function LandingPage() {
     activeFixture.handedness as Handedness,
   );
   const paused = motionPaused || isReducedMotion;
+
+  // Progressive illumination across Chapter 6 architecture pipeline (stops when paused / reduced motion)
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setInterval(() => setPipeStage((s) => (s + 1) % 7), 850);
+    return () => window.clearInterval(id);
+  }, [paused]);
 
   return (
     <div
@@ -244,7 +252,7 @@ export function LandingPage() {
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(7,12,24,0.88) 0%, rgba(7,12,24,0.48) 44%, rgba(7,12,24,0) 72%)', pointerEvents: 'none' }} />
 
           <div style={{ position: 'relative', zIndex: 2, maxWidth: 590 }}>
-            <span className="fv-kicker fv-hero-enter">FloraVision AI 5.1 • Signature Edition</span>
+            <span className="fv-kicker fv-hero-enter">FloraVision AI 5.2 • Release Candidate</span>
             <h1 className="fv-hero-enter" style={{ fontSize: 'clamp(2.4rem, 4.9vw, 3.9rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.07, marginBottom: 18 }}>
               Control the digital world. Without touching it.
             </h1>
@@ -316,7 +324,7 @@ export function LandingPage() {
             <h2 style={{ fontSize: 'clamp(1.7rem, 2.8vw, 2.3rem)', marginBottom: 20 }}>
               Six focused engineering workspaces.
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12 }}>
+            <div className="fv-modules-grid">
               {MODULES.map(({ id, icon: Icon, title, desc }) => (
                 <button key={id} type="button" onClick={() => launch(id)} className="fv-panel" style={{ padding: 18, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 7, alignContent: 'start' }}>
                   <Icon size={20} color="#22d3ee" />
@@ -380,18 +388,50 @@ export function LandingPage() {
             <h2 style={{ fontSize: 'clamp(1.6rem, 2.6vw, 2.2rem)', marginBottom: 18 }}>
               Decoupled capture, downscaled inference &amp; zero-render overlays.
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
+            <svg aria-hidden="true" viewBox="0 0 700 26" style={{ width: '100%', height: 26, display: 'block', marginBottom: 6 }}>
+              <line x1="36" y1="13" x2="664" y2="13" stroke="rgba(148,163,184,0.22)" strokeWidth="2" />
+              <line
+                x1="36"
+                y1="13"
+                x2="664"
+                y2="13"
+                stroke="#22d3ee"
+                strokeWidth="2.4"
+                className={`fv-pipeline-connector ${paused ? '' : 'animated'}`}
+              />
+              {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                <circle
+                  key={idx}
+                  cx={50 + idx * 100}
+                  cy="13"
+                  r={pipeStage === idx ? 6.5 : 4}
+                  fill={pipeStage === idx ? '#22d3ee' : '#334155'}
+                  stroke={pipeStage === idx ? '#ecfeff' : '#475569'}
+                  strokeWidth="1.5"
+                />
+              ))}
+            </svg>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
               {[
                 ['1. Camera', 'rVFC real frame-drop counting'],
-                ['2. Downscale', '384 / 512 / 768px offscreen infer'],
+                ['2. Downscale', '384 / 512 / 768px infer canvas'],
                 ['3. Mirror + L/R', 'Exact selfie handedness flip'],
                 ['4. One Euro', 'Adaptive jitter suppression'],
                 ['5. 3D Thumb', 'Angle + abduction consensus'],
-                ['6. Event FSM', 'Release-gated + Swipe velocity'],
+                ['6. Event FSM', 'TTL expiry + release gating'],
                 ['7. Bus → UI', 'Ref canvas @ 60Hz, UI @ 5Hz'],
-              ].map(([step, note]) => (
-                <div key={step} className="fv-panel" style={{ padding: 12 }}>
-                  <div className="fv-mono" style={{ fontSize: '0.72rem', color: 'var(--fv-cyan)', fontWeight: 700, marginBottom: 3 }}>{step}</div>
+              ].map(([step, note], idx) => (
+                <div
+                  key={step}
+                  className="fv-panel"
+                  style={{
+                    padding: 12,
+                    borderColor: pipeStage === idx ? 'var(--fv-cyan)' : 'var(--fv-border)',
+                    boxShadow: pipeStage === idx ? '0 0 18px rgba(34,211,238,0.22)' : 'none',
+                    transition: 'border-color 240ms ease, box-shadow 240ms ease',
+                  }}
+                >
+                  <div className="fv-mono" style={{ fontSize: '0.72rem', color: pipeStage === idx ? '#ecfeff' : 'var(--fv-cyan)', fontWeight: 700, marginBottom: 3 }}>{step}</div>
                   <p style={{ fontSize: '0.76rem', color: 'var(--fv-text-secondary)' }}>{note}</p>
                 </div>
               ))}
@@ -415,7 +455,7 @@ export function LandingPage() {
           </div>
 
           <div className="fv-panel" style={{ padding: '32px 24px', textAlign: 'center', background: 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(34,211,238,0.08))' }}>
-            <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', marginBottom: 10 }}>Ready to try FloraVision AI 5.1?</h2>
+            <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', marginBottom: 10 }}>Ready to try FloraVision AI 5.2?</h2>
             <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 18 }}>
               Explore immediately with zero webcam access, or enable your camera inside Studio.
             </p>
@@ -427,7 +467,7 @@ export function LandingPage() {
       </main>
 
       <footer style={{ borderTop: '1px solid var(--fv-border)', padding: '20px clamp(18px, 4vw, 56px)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--fv-text-muted)' }}>
-        <span>FloraVision AI 5.1 • Signature Edition</span>
+        <span>FloraVision AI 5.2 • Release Candidate</span>
         <span>All 3D hero loops dispose automatically when entering Studio</span>
       </footer>
     </div>

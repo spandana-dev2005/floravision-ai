@@ -13,6 +13,7 @@ import {
 import { exportRecordingJson } from '../gestures/landmarkRecorder';
 import type { LandmarkPoint } from '../gestures/types';
 import { ACTION_REGISTRY, type SafeActionId } from '../interaction/ruleEngine';
+import { perceptionBus } from '../vision/perceptionBus';
 
 const BONES: Array<[number, number]> = [
   [0, 1], [0, 5], [5, 9], [9, 13], [13, 17], [0, 17],
@@ -57,24 +58,36 @@ export function IntelligenceLab({ onReplaySequence }: { onReplaySequence: (recId
   ];
 
   const capture = (kind: 'pos' | 'neg', source: 'live' | 'synthetic') => {
-    let lms: LandmarkPoint[];
-    let hand: 'Left' | 'Right' = 'Right';
     if (source === 'live') {
-      if (!latestHands.length) {
+      const fresh = perceptionBus.getFresh();
+      const tracked = fresh.hands[0] ?? latestHands[0];
+      if (!tracked) {
         setStatus('No live hand detected. Enable Camera first or add SYNTHETIC demo samples.');
         return;
       }
-      lms = latestHands[0].landmarks;
-      hand = latestHands[0].handedness === 'Left' ? 'Left' : 'Right';
-    } else {
-      const base = sharedFixtures.cases[kind === 'pos' ? 1 : 0].landmarks as LandmarkPoint[];
-      lms = base.map((p) => ({
-        x: p.x + (Math.random() - 0.5) * 0.025,
-        y: p.y + (Math.random() - 0.5) * 0.025,
-        z: p.z,
-      }));
+      const sample = extractNormalizedSample(
+        tracked.landmarks,
+        tracked.handedness === 'Left' ? 'Left' : 'Right',
+        Date.now() + (posSamples.length + negSamples.length) * 100,
+        'live',
+      );
+      if (!sample) return;
+      if (kind === 'pos') {
+        setPosSamples((prev) => [...prev, sample]);
+        setStatus(`Added LIVE positive #${posSamples.length + 1}.`);
+      } else {
+        setNegSamples((prev) => [...prev, sample]);
+        setStatus(`Added LIVE competing negative #${negSamples.length + 1}.`);
+      }
+      return;
     }
-    const sample = extractNormalizedSample(lms, hand, Date.now() + (posSamples.length + negSamples.length) * 100, source);
+    const base = sharedFixtures.cases[kind === 'pos' ? 1 : 0].landmarks as LandmarkPoint[];
+    const lms = base.map((p) => ({
+      x: p.x + (Math.random() - 0.5) * 0.025,
+      y: p.y + (Math.random() - 0.5) * 0.025,
+      z: p.z,
+    }));
+    const sample = extractNormalizedSample(lms, 'Right', Date.now() + (posSamples.length + negSamples.length) * 100, 'synthetic');
     if (!sample) return;
     if (kind === 'pos') {
       setPosSamples((prev) => [...prev, sample]);
@@ -109,12 +122,14 @@ export function IntelligenceLab({ onReplaySequence }: { onReplaySequence: (recId
   };
 
   const handleTest = () => {
-    const h = latestHands[0];
+    const fresh = perceptionBus.getFresh();
+    const h = fresh.hands[0] ?? latestHands[0];
+    const src = h ? (fresh.source === 'synthetic' ? 'SYNTHETIC' : 'LIVE') : 'SYNTHETIC';
     const lms = h ? h.landmarks : (sharedFixtures.cases[1].landmarks as LandmarkPoint[]);
     const sample = extractNormalizedSample(lms, h?.handedness ?? 'Right', Date.now(), h ? 'live' : 'synthetic');
     if (!sample) return;
     const pred = predictCustomGesture(sample.features, customProfiles);
-    setLastPred(`${pred.label} [${pred.algorithm}] dist=${pred.distance.toFixed(3)} • ${pred.accepted ? 'ACCEPTED' : 'REJECTED (Unknown)'}`);
+    setLastPred(`[${src}] ${pred.label} [${pred.algorithm}] dist=${pred.distance.toFixed(3)} • ${pred.accepted ? 'ACCEPTED' : 'REJECTED (Unknown)'}`);
   };
 
   const downloadRec = (id: string) => {
@@ -249,6 +264,9 @@ export function IntelligenceLab({ onReplaySequence }: { onReplaySequence: (recId
         {/* Saved Profiles */}
         <section className="fv-panel" style={{ padding: 14, display: 'grid', gap: 8 }}>
           <h3 style={{ fontSize: '0.9rem' }}>Saved Profiles ({customProfiles.length})</h3>
+          <p style={{ fontSize: '0.73rem', color: 'var(--fv-text-muted)' }}>
+            Profiles persist locally in IndexedDB across reloads and run automatically when <strong>Automation Lab → Enable Live Rules</strong> is armed.
+          </p>
           {!customProfiles.length ? (
             <p style={{ fontSize: '0.8rem', color: 'var(--fv-text-muted)' }}>Complete steps 1–5 above to save your first pose profile.</p>
           ) : (

@@ -1,10 +1,22 @@
-# FloraVision AI 5.1 — Measured Benchmarks
+# FloraVision AI 5.2 — Measured Benchmarks & Hardware Observations
 
-All figures below were measured directly from reproducible commands on the local Windows machine (Python `3.15.0` / OpenCV `5.0.0.93`, Node `v26.13.0` / Vite `6.4.6`). Zero invented FPS guarantees.
+Zero invented numbers. All figures come directly from reproducible local commands or user-provided laptop screenshots (clearly labeled).
 
 ---
 
-## 1. Smoothing Filter Tradeoff (`One Euro` vs `Fixed EMA`, `20 Hz` synthetic signal)
+## 1. User-Observed Physical Laptop Telemetry (Screenshot Observations, NOT Controlled Lab Runs)
+
+| Version & Mode | Delegate | Infer Res | Median (`p50`) | `p95` | Infer FPS | Display FPS | Cam Dropped |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **v5.0** (prior report) | WebGL/CPU | Full `1280×720` | `162.6 ms` | — | `~6–13` | `~6–10` | `366` *(misleading elapsed-time count)* |
+| **v5.1** Balanced | **GPU** | `512×288` | **`35 ms`** | `100 ms` | `~15` (`8–15` across modules) | **`~44`** (`38–44`) | **`40`** *(real `rVFC` delta, incl. `24 Hz` beat skips)* |
+| **v5.2** Balanced | GPU | `512×288` (`30 Hz` fix) | *Pending re-check* | *Pending* | *Pending* | *Pending* | *Pending* |
+
+*Note:* v5.2 fixes the `targetFps: 24` (`41.67 ms`) vs `30 Hz` (`33.3 ms`) beat-frequency skip and removes `desynchronized` GPU readback stalls + per-frame sort allocations. Measure post-v5.2 live numbers in **Vision Studio** via [DEMO_GUIDE.md](DEMO_GUIDE.md).
+
+---
+
+## 2. Smoothing Filter Tradeoff (`One Euro` vs `Fixed EMA`, `20 Hz` synthetic signal)
 
 | Metric | Raw Signal | Fixed EMA (`α = 0.25`) | One Euro (`minCutoff=1.2, β=0.3`) |
 | :--- | ---: | ---: | ---: |
@@ -14,29 +26,27 @@ All figures below were measured directly from reproducible commands on the local
 
 ---
 
-## 2. Production Web Bundle Sizes (`web/dist`, `vite build`, `2229` modules, `11.05s`)
+## 3. Production Web Bundle Sizes (`web/dist`, `vite build`, `2229` modules, `38.80s`)
 
 | Chunk | Raw Size | Gzipped | Loading |
 | :--- | ---: | ---: | :--- |
 | `index.html` | 1.37 kB | 0.63 kB | Initial |
-| `index.css` | 8.19 kB | 2.42 kB | Initial |
+| `index.css` | 8.83 kB | 2.54 kB | Initial |
 | `webglSupport.js` | 4.00 kB | 1.80 kB | Initial |
-| `index.js` (landing + store shell) | 37.94 kB | 12.75 kB | Initial |
+| `index.js` (landing + store shell) | 38.73 kB | 13.08 kB | Initial |
 | `motion-vendor.js` (GSAP + ScrollTrigger) | 115.42 kB | 45.63 kB | Initial |
 | `react-vendor.js` | 252.73 kB | 77.73 kB | Initial |
-| `HeroHandScene.js` (3D articulated hand) | 8.94 kB | 3.01 kB | Lazy |
-| `StudioShell.js` (6 studio modules) | 101.12 kB | 30.74 kB | Lazy (`Launch Studio`) |
+| `HeroHandScene.js` (holographic 3D hand) | 10.59 kB | 3.33 kB | Lazy |
+| `StudioShell.js` (6 studio modules) | 105.16 kB | 31.89 kB | Lazy (`Launch Studio`) |
 | `mediapipe-vendor.js` | 136.71 kB | 40.87 kB | Lazy (`Enable Camera`) |
 | `GestureGarden.js` (optional 3D demo) | 27.28 kB | 7.89 kB | Lazy (`AR → 3D Garden`) |
 | `three-vendor.js` | 882.88 kB | 237.88 kB | Lazy (`HeroHandScene` / `GestureGarden`) |
 
-*Tradeoff note vs v5.0:* Re-introducing the cinematic 3D articulated hand hero (`HeroHandScene`) and GSAP ScrollTrigger added lazy `three-vendor.js` + `motion-vendor.js` on the landing page, while keeping `StudioShell` and `mediapipe-vendor` strictly lazy-loaded and disposing all hero loops cleanly on entering Studio.
-
-*Local runtime model/WASM assets:* `hand_landmarker.task` (7.82 MB), `blaze_face_short_range.tflite` (230 KB), `web/public/wasm/*` (copied at build time via `copy-wasm.mjs`, excluded from Git).
+*Local runtime model/WASM assets:* `hand_landmarker.task` (7.82 MB), `blaze_face_short_range.tflite` (230 KB), `web/public/wasm/*` (copied via `copy-wasm.mjs`, excluded from Git).
 
 ---
 
-## 3. Desktop Rendering Benchmarks (`1280×720` BGR, Python `3.15.0` / OpenCV `5.0.0.93`)
+## 4. Desktop Rendering Benchmarks (`1280×720` BGR, Python `3.15.0` / OpenCV `5.0.0.93`)
 
 | Workload | Before (v0.1.0) | After (v0.2.0+) | Speedup |
 | :--- | ---: | ---: | ---: |
@@ -48,10 +58,7 @@ All figures below were measured directly from reproducible commands on the local
 
 ---
 
-## 4. Not Yet Measured (Requires Physical Hardware Webcam)
-
-v5.1 adds built-in live readouts for **`p50 / p95 ms`**, **`Infer / Disp Hz`**, **`Infer / Cam`** resolution, **`Delegate`**, and **`Cam Dropped`** (`rVFC` `presentedFrames` delta), plus **Performance / Balanced / High Quality** presets (`384/512/768px`). The following **have NOT been measured yet** by the agent:
-
-- v5.0 baseline (`~6–13` infer FPS, `162.6 ms` capture, `~6–10` display FPS, fake `366` drops) vs v5.1 **live laptop webcam** `p50 / p95 ms` and `Infer / Disp Hz` across all three presets.
-- Real-user multi-pose confusion matrix for `k-NN (k=3)` vs `Nearest-Centroid`.
+## 5. Still Pending Controlled Physical Hardware Measurement
+- Post-v5.2 live laptop `p50 / p95 ms`, `Infer / Disp Hz`, and `Cam Dropped` across `384 / 512 / 768px`.
+- Multi-user real-webcam confusion matrix for `k-NN (k=3)` vs `Nearest-Centroid`.
 - End-to-end camera-photon-to-screen latency.

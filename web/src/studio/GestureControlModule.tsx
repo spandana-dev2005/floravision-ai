@@ -10,7 +10,7 @@ const SLIDES = [
   {
     kicker: '01 • PROBLEM',
     title: 'Real-Time Touchless HCI on Commodity Laptops',
-    body: 'Naive webcam demos suffer from 160ms inference lag, cover-crop drift, inverted handedness, and flickering gestures. FloraVision 5.1 fixes the full signal chain with downscaled offscreen inference and ref-based rendering.',
+    body: 'Naive webcam demos suffer from 160ms inference lag, cover-crop drift, inverted handedness, and flickering gestures. FloraVision 5.2 fixes the full signal chain with downscaled offscreen inference, TTL tracking cleanup, and ref-based rendering.',
     accent: '#22d3ee',
   },
   {
@@ -77,11 +77,12 @@ export function GestureControlModule() {
   useEffect(() => {
     if (!meta.isLive || !gestureControlArmed) return;
     return perceptionBus.subscribe((frame) => {
-      if (!frame.hands.length) {
+      if (frame.isTrackingLost || !frame.hands.length) {
         if (wasPinchingRef.current) {
           wasPinchingRef.current = false;
           setGrabbedId(null);
         }
+        setCursor((c) => (c.pinching ? { ...c, pinching: false } : c));
         return;
       }
       const h = frame.hands[0];
@@ -126,7 +127,7 @@ export function GestureControlModule() {
                 style={{ minBlockSize: 30, fontSize: '0.78rem' }}
                 onClick={() => setGestureControlArmed(!gestureControlArmed)}
               >
-                <Sliders size={12} /> {gestureControlArmed ? 'Swipe Control ON' : 'Enable Touchless Control'}
+                <Sliders size={12} /> {gestureControlArmed ? 'Swipe Control ON (Click to Stop)' : 'Enable Touchless Control'}
               </button>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

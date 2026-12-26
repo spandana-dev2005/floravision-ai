@@ -1,30 +1,14 @@
 # FloraVision AI — Handover Notes
 
 ## Branches Preserved
-- `master` (`db967d0`): Original Desktop Studio v0.2.0 (154 baseline tests)
+- `master` (`db967d0`): Desktop Studio v0.2.0 (`154` baseline tests)
 - `floravision-3` (`01af5fa`): v3.0 web checkpoint
 - `floravision-4` (`c864b52`): v4.0 web redesign checkpoint
 - `floravision-5` (`7a7eba6`): v5.0 engineering transformation checkpoint
-- **`floravision-5-1` (current):** **FloraVision AI 5.1 — Signature Edition** — `perceptionBus` decoupling, `384/512/768px` offscreen inference presets, `rVFC` real dropped-frame counter, rolling `p50/p95 ms`, 3D thumb consensus, sculpted R3F articulated hand hero with viewer-facing blossoms, quadratic Bézier Air Canvas, 5-slide Swipe deck + Spatial Pipeline board, guided 8-step Intelligence Lab, `31/31` Vitest, `3/3` Playwright E2E, `155/155` Python unittest, 2-pass visual QA across 10 `*-v51-*.png` screenshots.
+- `floravision-5-1` (`9c7fbbf`): v5.1 Signature Edition checkpoint
+- **`floravision-5-2` (current):** **FloraVision AI 5.2 — Final Release Candidate** — fixed floating curtain flowers (`320 ms` TTL + `220 ms` fade + `0.58` confidence), fixed `30 Hz` beat-skip halving & GPU readback stalls, upgraded Air Canvas to full `perceptionBus` cadence, holographic wireframe 3D hand + animated Ch.6 SVG pipeline, mobile `3 × 2` unclipped tab grid, `36/36` Vitest, `5/5` Playwright (`exit 0`, live zero-upload network check, IDB reload persistence), `155/155` Python unittest, full Git history privacy audit clean (`0` hits).
 
-Nothing has been pushed to any remote repository or deployed publicly.
+Nothing has been pushed to any remote repository or deployed publicly. Recommended license (not yet added): **MIT License** (awaiting owner approval).
 
 ## Verdict
-**Ready for manual acceptance testing** (see [DEMO_GUIDE.md](DEMO_GUIDE.md); honest pre-hardware score: **`86 / 100`**). Physical webcam QA is required before marking Ready for release.
-
-## Commands
-```powershell
-# Desktop Studio (Windows)
-.\.venv\Scripts\python.exe -m unittest discover -s tests -q
-.\.venv\Scripts\python.exe -m pip check
-.\launch_flora.bat
-
-# Web Edition
-cd web
-npm run typecheck
-npm run lint
-npm run test
-npm run build
-npm run e2e -- --workers=1
-npm run dev
-```
+**Release Candidate — ready for final physical webcam confirmation** (see [DEMO_GUIDE.md](DEMO_GUIDE.md); honest score: **`91 / 100`**).

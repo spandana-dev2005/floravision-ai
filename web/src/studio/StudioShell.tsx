@@ -17,8 +17,9 @@ import {
 import sharedFixtures from '@shared/test-fixtures/landmark-fixtures.json';
 import { useFloraStore, type StudioModuleId } from '../app/store';
 import { GestureEventEngine } from '../gestures/gestureEventEngine';
+import { extractNormalizedSample, predictCustomGesture } from '../gestures/customGestureTrainer';
 import { classifyGesture, type Handedness, type LandmarkPoint } from '../gestures/types';
-import { RuleCooldownTracker } from '../interaction/ruleEngine';
+import { RuleCooldownTracker, type SafeActionId } from '../interaction/ruleEngine';
 import { BrowserHandEngine } from '../vision/browserHandEngine';
 import { perceptionBus } from '../vision/perceptionBus';
 import { getCameraUiMeta } from '../vision/cameraState';
@@ -57,8 +58,10 @@ export function StudioShell() {
   const helpOpen = useFloraStore((s) => s.helpOpen);
   const setHelpOpen = useFloraStore((s) => s.setHelpOpen);
   const rules = useFloraStore((s) => s.rules);
+  const customProfiles = useFloraStore((s) => s.customProfiles);
   const recordings = useFloraStore((s) => s.recordings);
   const metrics = useFloraStore((s) => s.metrics);
+  const setGestureControlArmed = useFloraStore((s) => s.setGestureControlArmed);
   const lastActionToast = useFloraStore((s) => s.lastActionToast);
   const setLastActionToast = useFloraStore((s) => s.setLastActionToast);
   const updateMetrics = useFloraStore((s) => s.updateMetrics);
@@ -77,6 +80,9 @@ export function StudioShell() {
 
   const rulesRef = useRef(rules);
   rulesRef.current = rules;
+  const profilesRef = useRef(customProfiles);
+  profilesRef.current = customProfiles;
+  const customCooldownRef = useRef<Map<string, number>>(new Map());
   const armedRef = useRef(automationArmed);
   armedRef.current = automationArmed;
   const gcArmedRef = useRef(gestureControlArmed);
@@ -123,7 +129,7 @@ export function StudioShell() {
     if (!helpOpen && dlg.open) dlg.close();
   }, [helpOpen]);
 
-  // Cleanup camera & replay timers cleanly on unmount
+  // Cleanup camera, perception bus & replay timers cleanly on unmount
   useEffect(() => {
     const evEng = eventEngineRef.current;
     return () => {
@@ -131,15 +137,18 @@ export function StudioShell() {
       engineRef.current?.dispose();
       engineRef.current = null;
       evEng.reset();
+      perceptionBus.clear();
+      setGestureControlArmed(false);
       setCameraState('inactive');
     };
-  }, [setCameraState]);
+  }, [setCameraState, setGestureControlArmed]);
 
   const handleToggleCamera = async () => {
     if (camMeta.canStop && engineRef.current) {
       engineRef.current.stopCamera();
       eventEngineRef.current.reset();
       perceptionBus.clear();
+      setGestureControlArmed(false);
       setLatestPerception([], []);
       return;
     }
@@ -202,7 +211,7 @@ export function StudioShell() {
             });
           }
 
-          // 4. Scoped Automation Lab rules (never fire silently when disarmed)
+          // 4. Scoped Automation Lab rules + saved personalized pose profiles (never fire when disarmed)
           for (const ev of events) {
             if (ev.type === 'two_hand_scale' && ev.scaleDelta && moduleRef.current === 'ar' && arModeRef.current === 'garden') {
               scaleSelectedFlower(ev.scaleDelta * 2.5);
@@ -217,6 +226,23 @@ export function StudioShell() {
                   continue;
                 }
                 executeSafeAction(r.action, 'live', r.gesture);
+              }
+            }
+          }
+          if (armedRef.current && snap.source === 'live' && snap.hands.length && profilesRef.current.length) {
+            const h = snap.hands[0];
+            const sample = extractNormalizedSample(h.landmarks, h.handedness, snap.timestampMs, 'live');
+            if (sample) {
+              const pred = predictCustomGesture(sample.features, profilesRef.current);
+              if (pred.accepted && pred.profileId) {
+                const lastFire = customCooldownRef.current.get(pred.profileId) ?? -Infinity;
+                if (snap.timestampMs - lastFire >= 1200) {
+                  const prof = profilesRef.current.find((p) => p.id === pred.profileId);
+                  if (prof) {
+                    customCooldownRef.current.set(pred.profileId, snap.timestampMs);
+                    executeSafeAction(prof.action as SafeActionId, 'live', `Custom: ${prof.name}`);
+                  }
+                }
               }
             }
           }
@@ -273,6 +299,15 @@ export function StudioShell() {
         replayTimerRef.current = null;
         return;
       }
+      perceptionBus.publish({
+        source: 'synthetic',
+        hands: f.hands,
+        faces: [],
+        videoWidth: 1280,
+        videoHeight: 720,
+        timestampMs: performance.now(),
+        isTrackingLost: false,
+      });
       setLatestPerception(f.hands, []);
       updateMetrics({
         source: rec.source === 'live' ? 'synthetic' : 'synthetic',
@@ -420,7 +455,7 @@ export function StudioShell() {
       {/* Slim Engineering Status Bar */}
       <footer className="fv-statusbar">
         <span>
-          FloraVision AI 5.1 • Local On-Device Pipeline • Mirror+Handedness-Flip Active
+          FloraVision AI 5.2 • Local On-Device Pipeline • Mirror+Handedness-Flip Active
         </span>
         <span className="fv-mono">
           Rules: {automationArmed ? 'ARMED' : 'SANDBOX'} • One Euro: {smoothingEnabled ? 'ON' : 'OFF'} • Infer: {camMeta.isLive && metrics.inferenceFps !== null ? `${metrics.inferenceFps.toFixed(1)}Hz` : 'N/A'} • Render: {metrics.fps !== null ? `${metrics.fps.toFixed(1)}Hz` : 'N/A'}

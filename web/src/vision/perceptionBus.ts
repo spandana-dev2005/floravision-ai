@@ -11,6 +11,23 @@ export interface LivePerceptionFrame {
   isTrackingLost: boolean;
 }
 
+/**
+ * Maximum age (ms) for live camera landmarks before they expire automatically.
+ * Prevents lingering flowers/crowns/strokes if camera frames stall or drop out.
+ * Synthetic fixtures never expire so users can inspect them at leisure.
+ */
+export const LIVE_LANDMARK_TTL_MS = 320;
+
+export function isFrameFresh(
+  frame: LivePerceptionFrame,
+  nowMs = performance.now(),
+  ttlMs = LIVE_LANDMARK_TTL_MS,
+): boolean {
+  if (frame.source !== 'live') return true;
+  if (frame.timestampMs <= 0) return false;
+  return nowMs - frame.timestampMs <= ttlMs;
+}
+
 type Listener = (frame: LivePerceptionFrame) => void;
 
 /**
@@ -31,6 +48,22 @@ class PerceptionBus {
   private listeners = new Set<Listener>();
 
   get(): LivePerceptionFrame {
+    return this.current;
+  }
+
+  /**
+   * Returns current perception data, automatically expiring stale `live`
+   * landmarks/faces older than `ttlMs` so effects never float without a hand.
+   */
+  getFresh(nowMs = performance.now(), ttlMs = LIVE_LANDMARK_TTL_MS): LivePerceptionFrame {
+    if (this.current.source === 'live' && !isFrameFresh(this.current, nowMs, ttlMs)) {
+      return {
+        ...this.current,
+        hands: [],
+        faces: [],
+        isTrackingLost: true,
+      };
+    }
     return this.current;
   }
 

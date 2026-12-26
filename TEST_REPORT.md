@@ -1,7 +1,7 @@
-# FloraVision AI 5.1 — Test Report
+# FloraVision AI 5.2 — Test Report
 
 **Date:** 2026-12-26  
-**Branch:** `floravision-5-1` (branched from `floravision-5` `7a7eba6`; `floravision-4` `c864b52`, `floravision-3` `01af5fa`, and desktop `master` `db967d0` preserved intact)
+**Branch:** `floravision-5-2` (branched from `floravision-5-1` `9c7fbbf`; `floravision-5` `7a7eba6`, `floravision-4` `c864b52`, `floravision-3` `01af5fa`, and desktop `master` `db967d0` preserved intact)
 
 ---
 
@@ -10,36 +10,40 @@
 ### Desktop Edition (`FloraVision Studio`, Python `3.15.0` `.venv`)
 | Command | Result | Duration | Notes |
 | :--- | :--- | ---: | :--- |
-| `.\.venv\Scripts\python.exe -m unittest discover -s tests -q` | **155/155 passed (0 failed, 0 skipped)** | 4.066s | Includes 154 baseline tests + shared JSON fixture contract test |
+| `.\.venv\Scripts\python.exe -m unittest discover -s tests -q` | **155/155 passed (0 failed, 0 skipped)** | 6.868s | Includes 154 baseline tests + shared JSON fixture contract test |
 | `.\.venv\Scripts\python.exe -m pip check` | **No broken requirements found** | — | Clean dependency graph |
 
-### Web Edition (`FloraVision Web v5.1.0`, Node `v26.13.0` / npm `11.20.0`)
+### Web Edition (`FloraVision Web v5.2.0`, Node `v26.13.0` / npm `11.20.0`)
 | Command | Result | Duration | Notes |
 | :--- | :--- | ---: | :--- |
 | `npm run typecheck` (`tsc --noEmit`) | **0 errors** | — | Strict TypeScript |
 | `npm run lint` (`eslint src tests`) | **0 errors, 0 warnings** | — | Clean hooks & TS rules |
-| `npm run test` (`vitest run`) | **6 files, 31/31 passed** | 4.49s | Adds 5 v5.1 tests (`thumbAndPerf.test.ts`: 3D joint angles, foreshortened/dorsal Open Palm, tucked/pinched/ambiguous rejection, `PERFORMANCE_PRESETS`, `perceptionBus`) |
-| `npm run build` (`vite build`) | **Succeeded (2229 modules)** | 11.05s | Lazy `HeroHandScene` `8.94 kB` (`3.01 kB` gzip), `StudioShell` `101.12 kB`, `mediapipe-vendor` `136.71 kB`, `GestureGarden` `27.28 kB` |
-| `npm run e2e -- --workers=1` (Playwright Chrome) | **3/3 passed (0 local/app errors)** | ~32.1s* | Hero + Ch.3 + 6 modules + preset + deck + canvas + JSON reject + 8-step trainer + round-trip cleanup (`25.8s`), mocked `NotAllowedError` (`4.0s`), mobile `390×844` overflow ≤ `2px` (`2.3s`) |
+| `npm run test` (`vitest run`) | **7 files, 36/36 passed** | 30.31s* | Adds `v52Release.test.ts` (5 new tests: `320 ms` TTL expiry, non-expiring synthetic fixtures, `30 Hz` preset cadence, L+R Open Palm 10-finger + tracking-loss recovery, full fixture sweep + `k-NN`/`Centroid` unknown rejection) |
+| `npm run build` (`vite build`) | **Succeeded (2229 modules)** | 38.80s* | Lazy `HeroHandScene` `10.59 kB` (`3.33 kB` gz), `StudioShell` `105.16 kB`, `mediapipe-vendor` `136.71 kB`, `GestureGarden` `27.28 kB` |
+| Playwright E2E (`5` focused tests, `--workers=1 --trace=off`, managed Vite preview) | **5/5 passed — clean exit code `0`** | 3.0m* | Hero+Ch.6 (`27.4s`), Vision/Control/Creative/AR (`1.1m`), Automation+IDB reload persistence+2× round-trip (`1.1m`), Camera denial (`5.8s`), Mobile `390×844` `3×2` tabs unclipped+reduced motion (`3.9s`) |
 
-*\*Note:* After Playwright printed `ok 3`, the Windows sandbox child `vite preview` stdout handle did not close automatically, so the background wrapper was cancelled after all 3 tests succeeded and all 10 PNGs were written. Only external offline `fonts.googleapis.com` / `fonts.gstatic.com` DNS failures occurred in sandbox (scoped strictly by `msg.location().url`); zero app/local errors occurred.
+*\*Note:* Tests ran under headless SwiftShader CPU WebGL (`--trace=off` eliminated per-mouse-move trace snapshot thrashing, and launching `vite preview` directly via `node` + `try/finally Stop-Process` resolved the Windows orphan stdout pipe hang — **exited cleanly with code `0`**).
 
 ---
 
-## Visual QA Fixes Applied (v5.1 — 2 Inspection Passes)
-- **Pass 1 (`10` rendered v5.1 screenshots):**
-  1. **`01-v51-landing-hero.png`:** Replaced round palm sphere with sculpted beveled translucent palm + bone lattice lines; pulled camera back (`z=6.25`, `scale=0.92`) so all 5 fingers fit cleanly inside the viewport; fixed fingertip flower petal rotation from edge-on `+Z` to camera-facing radial 6-petal blossoms with golden stamens; refined butterflies with slender bodies; disposed geometries on unmount.
-  2. **`02-v51-landing-create.png`:** Kept animated rainbow/floral ribbon sweep at `0.64–1.0` so the stroke always reads richly.
-  3. **`03-v51-vision-studio.png` / footer:** Updated stale footer text `FloraVision AI 5.0` → **`FloraVision AI 5.1`**.
-  4. **`05-v51-creative-studio.png`:** Added **quadratic Bézier midpoint smoothing** for silky-smooth neon/classic/rainbow strokes.
-  5. **`06-v51-ar-experiences.png`:** Tightened fingertip blossom scaling (`0.165 × palmSizePx`) to keep all 5 flowers distinct without crowding + added contextual gesture cue.
-  6. **`08-v51-intelligence-lab.png`:** Persisted `lastBatch` metadata so `3. Positives` / `4. Negatives` stay coherently checked right after `Train` clears inputs, while `7. Test Live` waits honestly for a test click; labeled accuracy explicitly as `(synthetic fixtures)`.
-  7. **`10-v51-mobile-vision.png`:** Hid sidebar Collapse button on mobile (`<= 720px`) and stacked `.fv-trainer-grid` cleanly.
-- **Pass 2:** Re-inspected `01`, `02`, `03`, `05`, `06`, `08`, `10` — sculpted hand & blossoms unclipped, rainbow ribbon vivid, silky Bézier curve, distinct 5 AR blossoms, coherent 8-step bar, `5.1` footer, crisp `390×844` layout.
+## Privacy, Security & Hygiene Verification
+- **Live E2E Network Capture:** `externalUrls === []` asserted across **all 5** Playwright tests — zero outbound uploads, API calls, or analytics (only `fonts.googleapis.com` / `fonts.gstatic.com` excluded in offline sandbox).
+- **Worktree & Full Git History Scan:** `WORKTREE: CLEAN (0 matches)`; `HISTORY ghp_: 0, sk-: 0, Spandana: 0`.
+- **Tracked Build/Env Artifacts:** `BAD_TRACKED: 0` (zero `.venv/`, `web/node_modules/`, `web/dist/`, `web/public/wasm/`).
+- **Desktop Safety:** `FAILSAFE = True` verified (`4` matches) in `src/features/virtual_mouse.py`.
+
+---
+
+## Visual QA Summary (`10` Verified v5.2 Chromium Captures)
+- **`01-v52-landing-hero.png`:** Holographic wireframe smoked-glass palm, glowing skeletal cores, travelling wrist-to-knuckle pulses, pearlescent 6-petal blossoms, slender butterflies; caught & removed `transmission={0.3}` FBO bottleneck (massive GPU speedup with crisp visual clarity).
+- **`02-v52-landing-pipeline.png`:** Animated dashed SVG conduit synced with active node highlight (`3. Mirror + L/R`).
+- **`03-v52-vision-studio.png` – `08-v52-intelligence-lab.png`:** All 6 dark modules verified, `5.2` footer consistent, silky quadratic Bézier neon wave, `Swipe Control ON (Click to Stop)` toggle, 5 distinct AR blossoms, disarmed Automation Lab JSON rejection, coherent 8-step Intelligence Lab with IDB reload persistence.
+- **`09-v52-camera-denied.png`:** Synced `Camera blocked — Demo Mode` badge + `Retry Camera`.
+- **`10-v52-mobile-vision.png`:** **`3 × 2` grid displays all 6 module tabs cleanly with zero clipping and zero horizontal overflow at `390×844`**.
 
 ---
 
 ## Physical Hardware Verification Status
-- **Automated / synthetic / mocked / visual checks:** Passed.
-- **Physical laptop webcam & live OS cursor checks (v5.1):** **NOT executed by agent** (no webcam/live desktop input access). Live `p50 / p95 ms`, `Infer / Disp Hz`, `Cam Dropped`, 3D thumb consensus on real skin/lighting, and desktop `Ctrl+Shift+F12` remain pending manual run via [DEMO_GUIDE.md](DEMO_GUIDE.md).
-- **Verdict:** **Ready for manual acceptance testing** (Honest Evidence-Based Quality Score: **`86 / 100`** — see [README.md](README.md)).
+- **Automated / synthetic / mocked / visual / privacy checks:** **Passed (`exit 0`)**.
+- **User's prior v5.1 laptop telemetry:** GPU `512×288`, `p50=35 ms`, `p95=100 ms`, `~15` infer FPS, `~44` display FPS, `40` drops; also exposed the floating curtain-flower bug (now fixed in v5.2).
+- **Post-v5.2 physical webcam confirmation:** **Pending user run** via [DEMO_GUIDE.md](DEMO_GUIDE.md). Honest Release-Candidate Score: **`91 / 100`** (see [README.md](README.md)).

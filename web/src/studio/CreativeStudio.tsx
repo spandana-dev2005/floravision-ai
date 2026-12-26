@@ -4,13 +4,13 @@ import { useFloraStore } from '../app/store';
 import { isDrawingPose } from '../gestures/types';
 import { getCameraUiMeta } from '../vision/cameraState';
 import { computeContentRect, mapNormToStage } from '../vision/coordinateMapping';
+import { LIVE_LANDMARK_TTL_MS, perceptionBus } from '../vision/perceptionBus';
 
 type BrushMode = 'classic' | 'neon' | 'floral' | 'particle' | 'rainbow';
 const COLORS = ['#8b5cf6', '#22d3ee', '#10b981', '#f472b6', '#f59e0b', '#f1f5f9'];
 const MAX_HISTORY = 30;
 
 export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | null }) {
-  const latestHands = useFloraStore((s) => s.latestHands);
   const cameraState = useFloraStore((s) => s.cameraState);
   const videoDims = useFloraStore((s) => s.videoDims);
   const camMeta = getCameraUiMeta(cameraState);
@@ -87,38 +87,39 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
     const prev = prevPtRef.current ?? { x, y };
     const dist = Math.hypot(x - prev.x, y - prev.y);
 
+    const { color: curColor, brush: curBrush, size: curSize, isEraser: curEraser } = brushStateRef.current;
     ctx.save();
-    if (isEraser) {
+    if (curEraser) {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.strokeStyle = 'rgba(0,0,0,1)';
-      ctx.lineWidth = size * 3;
+      ctx.lineWidth = curSize * 3;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(prev.x, prev.y);
       ctx.lineTo(x, y);
       ctx.stroke();
-    } else if (brush === 'floral') {
-      const spacing = Math.max(18, size * 2.2);
+    } else if (curBrush === 'floral') {
+      const spacing = Math.max(18, curSize * 2.2);
       floralAccRef.current += dist;
       if (floralAccRef.current >= spacing || prevPtRef.current === null) {
         const steps = prevPtRef.current === null ? 1 : Math.floor(floralAccRef.current / spacing);
         for (let i = 1; i <= steps; i++) {
           const f = prevPtRef.current === null ? 1 : i / steps;
-          stampFlower(ctx, prev.x + (x - prev.x) * f, prev.y + (y - prev.y) * f, size * 0.95, color);
+          stampFlower(ctx, prev.x + (x - prev.x) * f, prev.y + (y - prev.y) * f, curSize * 0.95, curColor);
         }
         floralAccRef.current = 0;
       }
-    } else if (brush === 'particle') {
+    } else if (curBrush === 'particle') {
       const count = Math.max(3, Math.min(12, Math.round(dist / 4) + 2));
       for (let i = 0; i < count; i++) {
         const f = i / count;
-        ctx.fillStyle = color;
+        ctx.fillStyle = curColor;
         ctx.globalAlpha = 0.4 + Math.random() * 0.5;
         ctx.beginPath();
         ctx.arc(
-          prev.x + (x - prev.x) * f + (Math.random() - 0.5) * size * 2,
-          prev.y + (y - prev.y) * f + (Math.random() - 0.5) * size * 2,
-          Math.max(1.5, Math.random() * size * 0.5),
+          prev.x + (x - prev.x) * f + (Math.random() - 0.5) * curSize * 2,
+          prev.y + (y - prev.y) * f + (Math.random() - 0.5) * curSize * 2,
+          Math.max(1.5, Math.random() * curSize * 0.5),
           0,
           Math.PI * 2,
         );
@@ -127,16 +128,16 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
     } else {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = size;
-      if (brush === 'neon') {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = size * 2.0;
+      ctx.lineWidth = curSize;
+      if (curBrush === 'neon') {
+        ctx.shadowColor = curColor;
+        ctx.shadowBlur = curSize * 2.0;
       }
-      if (brush === 'rainbow') {
+      if (curBrush === 'rainbow') {
         hueRef.current = (hueRef.current + Math.max(2, dist * 0.35)) % 360;
         ctx.strokeStyle = `hsl(${hueRef.current}, 82%, 60%)`;
       } else {
-        ctx.strokeStyle = color;
+        ctx.strokeStyle = curColor;
       }
       ctx.beginPath();
       const midX = (prev.x + x) * 0.5;
@@ -156,53 +157,95 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
     prevPtRef.current = { x, y };
   };
 
-  // Strict gesture drawing with aspect-matched mapping + 2-frame debounce + hard break on tracking loss
+  const videoDimsRef = useRef(videoDims);
+  videoDimsRef.current = videoDims;
+  const brushStateRef = useRef({ color, brush, size, isEraser });
+  brushStateRef.current = { color, brush, size, isEraser };
+  const drawStateRef = useRef<'idle' | 'hover' | 'drawing' | 'lost'>('idle');
+
+  const liftGestureStroke = (nextState: 'idle' | 'hover' | 'lost') => {
+    drawConfirmRef.current = 0;
+    prevPtRef.current = null;
+    prevMidRef.current = null;
+    floralAccRef.current = 0;
+    if (nextState !== 'hover') setCursorInfo(null);
+    if (drawStateRef.current !== nextState) {
+      drawStateRef.current = nextState;
+      setDrawState(nextState);
+    }
+  };
+
+  // High-frequency perceptionBus subscription (full 15-30Hz drawing smoothness, zero 5Hz stepping!)
   useEffect(() => {
     if (inputMode !== 'gesture') {
       drawConfirmRef.current = 0;
       prevPtRef.current = null;
       prevMidRef.current = null;
       floralAccRef.current = 0;
-      setDrawState(drawingRef.current ? 'drawing' : 'idle');
+      const st = drawingRef.current ? 'drawing' : 'idle';
+      drawStateRef.current = st;
+      setDrawState(st);
       return;
     }
-    if (!camMeta.isLive || !latestHands.length) {
-      drawConfirmRef.current = 0;
-      prevPtRef.current = null;
-      prevMidRef.current = null;
-      floralAccRef.current = 0;
-      setCursorInfo(null);
-      setDrawState(camMeta.isLive ? 'lost' : 'idle');
+    if (!camMeta.isLive) {
+      liftGestureStroke('idle');
       return;
     }
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const hand = latestHands[0];
-    const rect = computeContentRect(videoDims.w, videoDims.h, canvas.width, canvas.height, 'contain');
-    const mapped = mapNormToStage(hand.landmarks[8].x, hand.landmarks[8].y, rect);
-    const poseActive = isDrawingPose(hand.landmarks, hand.handedness);
 
-    if (poseActive) {
-      drawConfirmRef.current += 1;
-    } else {
-      drawConfirmRef.current = 0;
-      prevPtRef.current = null;
-      prevMidRef.current = null;
-      floralAccRef.current = 0;
-    }
+    const unsubscribe = perceptionBus.subscribe((frame) => {
+      if (frame.source !== 'live' || frame.isTrackingLost || !frame.hands.length) {
+        liftGestureStroke('lost');
+        return;
+      }
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const hand = frame.hands[0];
+      if (hand.landmarks.length < 21) {
+        liftGestureStroke('lost');
+        return;
+      }
+      const vw = frame.videoWidth > 0 ? frame.videoWidth : videoDimsRef.current.w;
+      const vh = frame.videoHeight > 0 ? frame.videoHeight : videoDimsRef.current.h;
+      const rect = computeContentRect(vw, vh, canvas.width, canvas.height, 'contain');
+      const mapped = mapNormToStage(hand.landmarks[8].x, hand.landmarks[8].y, rect);
+      const poseActive = isDrawingPose(hand.landmarks, hand.handedness);
 
-    const active = drawConfirmRef.current >= 2;
-    setDrawState(active ? 'drawing' : 'hover');
-    setCursorInfo({
-      x: (mapped.x / canvas.width) * 100,
-      y: (mapped.y / canvas.height) * 100,
-      drawing: active,
+      if (poseActive) {
+        drawConfirmRef.current += 1;
+      } else {
+        liftGestureStroke('hover');
+      }
+
+      const active = drawConfirmRef.current >= 2;
+      const nextSt = active ? 'drawing' : 'hover';
+      if (drawStateRef.current !== nextSt) {
+        drawStateRef.current = nextSt;
+        setDrawState(nextSt);
+      }
+      setCursorInfo({
+        x: (mapped.x / canvas.width) * 100,
+        y: (mapped.y / canvas.height) * 100,
+        drawing: active,
+      });
+      if (!active) return;
+      if (!prevPtRef.current) pushHistory();
+      paintSegment(mapped.x, mapped.y);
     });
-    if (!active) return;
-    if (!prevPtRef.current) pushHistory();
-    paintSegment(mapped.x, mapped.y);
+
+    // TTL watchdog: lifts stroke promptly if camera stream stalls without emitting frames
+    const watchdog = window.setInterval(() => {
+      const fresh = perceptionBus.getFresh(performance.now(), LIVE_LANDMARK_TTL_MS);
+      if (fresh.isTrackingLost || !fresh.hands.length) {
+        liftGestureStroke('lost');
+      }
+    }, 180);
+
+    return () => {
+      unsubscribe();
+      window.clearInterval(watchdog);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestHands, inputMode, camMeta.isLive, videoDims.w, videoDims.h]);
+  }, [inputMode, camMeta.isLive]);
 
   const toCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
