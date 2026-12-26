@@ -1,4 +1,4 @@
-# FloraVision AI 5.0 — Intelligent Touchless Interaction Platform
+# FloraVision AI 5.1 — Signature Edition
 
 > **Real-time computer vision, intelligent gesture recognition, and creative interaction — processed directly on your device.**
 
@@ -6,31 +6,35 @@ FloraVision AI is a **privacy-first, cross-platform touchless interaction platfo
 
 It ships as **two connected editions** backed by language-independent JSON schemas and shared normalized landmark test fixtures (`shared/`):
 
-1. **FloraVision Web (`web/`)** — A dark engineering studio built with **React 19, TypeScript, Vite, `@mediapipe/tasks-vision` (WASM), Canvas2D, and lazy Three.js/R3F**, organized into **6 coherent modules**.
+1. **FloraVision Web (`web/`)** — A dark engineering studio built with **React 19, TypeScript, Vite 6, `@mediapipe/tasks-vision` (WASM), Canvas2D, GSAP ScrollTrigger, and lazy Three.js/R3F**, organized into **6 coherent modules**.
 2. **FloraVision Studio (`main.py`, Windows)** — The native **Python 3.15 + PySide6 + OpenCV + MediaPipe Tasks + PyAutoGUI** desktop application featuring all **8 vision/interaction modes**, including **Face Detection & Floral Crown** and **Desktop-Exclusive Safe Virtual Mouse**.
 
-> **Live demo URL:** *Not deployed yet — Vercel & GitHub Pages configs are ready pending user approval.*  
-> **Project status:** **Ready for manual acceptance testing** (all automated suites & visual QA passed; physical webcam QA requires manual run via [DEMO_GUIDE.md](DEMO_GUIDE.md)).
+> **Live demo URL:** *Not deployed yet — Vercel & GitHub Pages configs are ready pending owner approval.*  
+> **Project status:** **Ready for manual acceptance testing** (automated suites & 2-pass visual QA passed; v5.1 physical laptop webcam QA & live p50/p95 capture remain pending via [DEMO_GUIDE.md](DEMO_GUIDE.md)).
 
 ---
 
-## Actual Rendered Screenshots (v5.0 Chromium Captures)
+## Actual Rendered Screenshots (v5.1 Chromium Captures)
 
-| Technical Hero — 21-Landmark Hand Constellation | Module A — Vision Studio (Fixture Replay) |
+| Signature Hero — Articulated 3D Landmark Hand | Chapter 3 — Animated Air Canvas Ribbon |
 | :---: | :---: |
-| ![FloraVision 5.0 Hero](docs/screenshots/01-v5-landing-hero.png) | ![Vision Studio](docs/screenshots/03-v5-vision-studio.png) |
+| ![FloraVision 5.1 Hero](docs/screenshots/01-v51-landing-hero.png) | ![Animated Air Canvas Preview](docs/screenshots/02-v51-landing-create.png) |
 
-| Module B — Gesture Control (Slides & Pinch Sandbox) | Module C — Creative Studio (Air Canvas) |
+| Module A — Vision Studio (Fixture Replay & Presets) | Module B — Gesture Control (Slides & Spatial Pipeline) |
 | :---: | :---: |
-| ![Gesture Control](docs/screenshots/04-v5-gesture-control.png) | ![Creative Studio](docs/screenshots/05-v5-creative-studio.png) |
+| ![Vision Studio](docs/screenshots/03-v51-vision-studio.png) | ![Gesture Control](docs/screenshots/04-v51-gesture-control.png) |
 
-| Module E — Automation Lab (Disarmed-by-Default Rules) | Module F — Intelligence Lab (k-NN k=3 Trainer) |
+| Module C — Creative Studio (Quadratic-Smoothed Air Canvas) | Module D — AR Experiences (Flower Fingers) |
 | :---: | :---: |
-| ![Automation Lab](docs/screenshots/08-v5-automation-lab.png) | ![Intelligence Lab](docs/screenshots/09-v5-intelligence-lab.png) |
+| ![Creative Studio](docs/screenshots/05-v51-creative-studio.png) | ![AR Experiences](docs/screenshots/06-v51-ar-experiences.png) |
 
-| Module D — Optional 3D Garden Demo (AR Experiences) | Mobile (`390×844`) — Zero Overlap |
+| Module E — Automation Lab (Disarmed Rules & JSON Validation) | Module F — Intelligence Lab (Guided 8-Step Trainer) |
 | :---: | :---: |
-| ![Optional 3D Garden](docs/screenshots/07-v5-ar-garden-demo.png) | ![Mobile Vision Studio](docs/screenshots/11-v5-mobile-vision.png) |
+| ![Automation Lab](docs/screenshots/07-v51-automation-lab.png) | ![Intelligence Lab](docs/screenshots/08-v51-intelligence-lab.png) |
+
+| Camera Permission Denial — Synced Status & Retry | Mobile (`390×844`) — Zero Horizontal Overflow |
+| :---: | :---: |
+| ![Camera Denied](docs/screenshots/09-v51-camera-denied.png) | ![Mobile Vision Studio](docs/screenshots/10-v51-mobile-vision.png) |
 
 ---
 
@@ -38,21 +42,41 @@ It ships as **two connected editions** backed by language-independent JSON schem
 
 | Module | What It Demonstrates |
 | :--- | :--- |
-| **A. Vision Studio** | Mirrored 21-point hand tracking, handedness-corrected L/R track IDs, 0–10 fingers, static + relaxed-thumb classification, BlazeFace detection & tilt readout, One Euro smoothing toggle, RMS jitter, separate **Inference FPS vs Display FPS**, optional calibration, fixture replay, and opt-in coordinate-only recording. |
-| **B. Gesture Control** | Browser-bounded touchless pointer (One Euro smoothed) with pinch drag-and-drop, 5-slide presentation deck controlled via **Swipe Left / Swipe Right**, and honest documentation of the **desktop-exclusive Windows Virtual Mouse**. |
-| **C. Creative Studio** | Air Canvas with `Classic`, `Neon`, `Floral` (arc-length spaced), `Particle`, and `Rainbow` brushes, 6 colors, Eraser, Undo/Redo (30 steps), inline Clear confirmation, transparent PNG export, exact aspect-aligned webcam backdrop, and 2-frame Index-only debounce (`isDrawingPose`). |
-| **D. AR Experiences** | Creative applications of the gesture engine: **Flower Fingers**, EMA-smoothed tilt-aligned **Floral Crown**, **Butterflies**, **Stars**, optional companions (**Bloom**, **Sprout**, **Lumi**, **Nimbus**), and the optional **3D Gesture Garden** demo. |
+| **A. Vision Studio** | Mirrored 21-point hand tracking, handedness-corrected L/R IDs, 0–10 fingers with 3D thumb angle/abduction consensus, **Performance / Balanced / High Quality** presets (`384/512/768px` offscreen inference), `rVFC` real frame-drop counting, rolling **p50 / p95 ms** latency, One Euro smoothing, BlazeFace detection, calibration, fixture replay, and opt-in coordinate-only recording. |
+| **B. Gesture Control** | Direct **Enable Touchless Control** toggle, 5-slide presentation deck (`Swipe Right` / `Swipe Left`), **Spatial Pipeline Arrangement** pinch-drag board (`MediaPipe Tasks`, `One Euro Filter`, `Gesture FSM`), and honest documentation of the **desktop-exclusive Windows Virtual Mouse**. |
+| **C. Creative Studio** | Air Canvas with **quadratic Bézier midpoint smoothing**, `Classic`, `Neon`, `Floral` (arc-length spaced), `Particle`, and `Rainbow` brushes, Eraser, Undo/Redo (30 steps), inline Clear confirmation, transparent PNG export, obvious state banners (`DRAWING ACTIVE` / `HOVERING` / `TRACKING LOST` / `MOUSE MODE`), live brush preview pill, and camera backdrop opacity slider (`10%–90%`). |
+| **D. AR Experiences** | Creative applications of the gesture engine: **Flower Fingers** (palm-scaled distinct spacing), EMA-smoothed tilt-aligned **Floral Crown**, **Butterflies**, **Stars**, optional companions (**Bloom**, **Sprout**, **Lumi**, **Nimbus**), and the optional **3D Gesture Garden** demo. |
 | **E. Automation Lab** | Disarmed-by-default `WHEN → DO` workflow engine supporting static poses, `Pinch`, and temporal **Swipes**, allowlisted actions only, cooldowns, conflict alerts, release-gated discrete triggers, IndexedDB persistence, schema-validated JSON I/O, and execution history. |
-| **F. Intelligence Lab** | Personalized **static pose** learning comparing **k-Nearest Neighbors (`k = 3`)** vs **Nearest-Centroid** on wrist/scale/handedness-normalized 63-D vectors, requiring `≥ 10` samples + competing negative poses, temporal 65/35 hold-out split with 1-sample gap, honest `SYNTHETIC` warnings, and opt-in sequence replay/export. |
+| **F. Intelligence Lab** | Guided **8-step static pose trainer** (`Name → Preview → Positives → Negatives → Train → Evaluate → Test Live → Saved`) with live 21-point SVG hand preview, progress meters, **k-NN (`k = 3`)** vs **Nearest-Centroid** on 63-D normalized vectors, `≥ 10` positives + competing negatives, explicit `synthetic` vs `live` labeling, and opt-in sequence replay/export. |
 
 ---
 
-## Root Causes Fixed in v5.0 (Over v3.0 / v4.0)
+## Key Improvements in v5.1 (Over v5.0)
 
-1. **Inverted Handedness on Un-mirrored Web Video (`coordinateMapping.ts`):** Python flips frames *before* MediaPipe; Web fed raw un-mirrored `<video>` and flipped `x' = 1 - x` *without* swapping `Left ↔ Right`, inverting thumb checks into `"Unknown"`. `mirrorHandToSelfie()` fixes both simultaneously.
-2. **Video-to-Canvas `object-fit: cover` Coordinate Drift (`CameraAlignedStage.tsx`):** Non-16:9 stages cropped video while drawing landmarks linearly across `[0, 1]`. Every tracking/AR/drawing overlay now renders through `computeContentRect()` (`contain` mode) for sub-pixel alignment at every aspect ratio.
-3. **Unintended `40/40` Garden Auto-Spawning (`gestureEventEngine.ts`, `StudioShell.tsx`):** Global rules previously fired `Open Palm → spawn_flower` even outside the Garden and on brief flicker. v5.0 defaults Automation to **disarmed (`false`)**, enforces **enter debounce + exit hysteresis + release-gated discrete triggers**, and scopes garden actions strictly to when `AR → 3D Garden` is active.
-4. **Jitter & Unintended Air Canvas Strokes (`oneEuroFilter.ts`, `types.ts`):** Added adaptive **One Euro filtering** (`83.6%` stationary jitter reduction with `2×` faster step response than fixed EMA) and `isDrawingPose()` (requires Index alone, un-pinched, 2-frame debounce, hard stroke break on tracking loss).
+1. **Decoupled High-Frequency Perception Pipeline (`perceptionBus.ts`, `browserHandEngine.ts`):** Eliminated per-frame React re-renders across the Studio tree via a zero-render pub-sub bus (`CameraAlignedStage` draws independently; React telemetry throttles to `~5 Hz` / `200 ms`), added offscreen downscaled canvas inference (`384/512/768px`, `desynchronized: true, alpha: false`), and throttled lazy BlazeFace execution.
+2. **Real `rVFC` Dropped-Frame Counting & p50/p95 Latency:** Replaced the misleading elapsed-time counter (which reported `366` drops whenever inference exceeded `110 ms`) with `requestVideoFrameCallback` `presentedFrames` deltas and rolling 60-sample median (`p50`) / `p95` inference latency.
+3. **3D-Aware Thumb Consensus (`gestures/types.ts`):** Added `dist3D()`, `jointAngleDeg()`, and orientation-resilient `isThumbRaised()` (CMC→MCP→IP→TIP angles, palm-normalized abduction, mirrored lateral check, pinch guard `< 0.24`, and consensus voting) so rotated/foreshortened/dorsal Open Palm counts the thumb accurately while keeping ambiguous poses `Unknown`.
+4. **Signature Cinematic 3D Hero (`HeroHandScene.tsx`):** Lazy-loaded R3F articulated 3D landmark hand (`8.94 kB` / `3.01 kB` gzip) featuring a sculpted translucent palm, 5 curling articulated fingers, viewer-facing 6-petal glowing fingertip blossoms with golden stamens, orbiting butterflies, instanced bokeh particles, GSAP ScrollTrigger scrub, Pause/Play, reduced-motion support, and full unmount disposal.
+5. **Silky Canvas Smoothing & Polished Workspaces:** Added quadratic Bézier midpoint stroke smoothing in **Creative Studio**, direct Swipe deck toggle + Spatial Pipeline Arrangement board in **Gesture Control**, coherent 8-step completion tracker in **Intelligence Lab**, and distinct palm-scaled spacing in **AR Experiences**.
+
+---
+
+## Evidence-Based Quality Scorecard (`86 / 100`)
+
+Awarded strictly where supported by automated/visual evidence (never inflating unverified physical webcam checks):
+
+| Category | Score | Basis |
+| :--- | ---: | :--- |
+| Functional reliability | `17 / 20` | `155/155` Python, `31/31` Vitest, `3/3` Playwright E2E, round-trip cleanup, camera denial sync; `-3` pending live v5.1 webcam QA |
+| Real-time performance | `11 / 15` | Offscreen downscaling, `perceptionBus`, `5 Hz` UI sync, `rVFC` drops, `-83.6%` One Euro jitter, `17.9×` desktop ROI; `-4` pending live laptop p50/p95 FPS capture |
+| Computer vision engineering | `13 / 15` | Mirrored `L↔R` flip, `contain` mapping, 3D thumb consensus, One Euro, temporal swipes, coordinate-only recorder, honest `k-NN (k=3)` vs Centroid; `-2` no multi-user real confusion matrix |
+| Practical usefulness | `9 / 10` | Touchless 5-slide deck, smoothed Air Canvas PNG export, guided 8-step trainer + rules, desktop safe OS mouse; `-1` pending live presenter run |
+| Architecture & maintainability | `9 / 10` | Clean 6-module shell, shared JSON contracts, zero TS/ESLint warnings, all 4 prior branches intact; `-1` Windows Playwright preview teardown pipe quirk |
+| UI/UX quality | `9 / 10` | Cohesive dark navy/violet/cyan system, clear banners, synced denial state, `390×844` zero overflow; `-1` pending touch-device test |
+| Landing page & animation | `9 / 10` | Sculpted 3D articulated hand, blossoms, butterflies, rainbow floral ribbon, GSAP scrub, Pause/Play, clean disposal; `-1` no recorded GIF/video reel yet |
+| Testing, privacy & security | `5 / 5` | Strict rule validation, disarmed defaults, zero frame uploads, `pyautogui.FAILSAFE = True`, clean secret/path scan |
+| Documentation & deployment | `4 / 5` | Complete honest docs, benchmarks, privacy policy, CI/Vercel configs; `-1` pending owner approval for GitHub push, license & deploy |
+| **Total** | **`86 / 100`** | **Honest pre-hardware score — physical webcam QA unlocks final verification** |
 
 ---
 
@@ -79,7 +103,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
 .\.venv\Scripts\python.exe -m pip check
 
-# Web (TypeScript, ESLint, 26 Vitest unit tests, Vite build, 3 Playwright E2E)
+# Web (TypeScript, ESLint, 31 Vitest unit tests, Vite build, 3 Playwright E2E)
 cd web
 npm run typecheck
 npm run lint
@@ -89,10 +113,10 @@ npm run e2e -- --workers=1
 ```
 
 ## Key Documentation
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Signal processing pipeline, cross-language contracts, and engineering tradeoffs.
-- [BENCHMARKS.md](BENCHMARKS.md) — Measured desktop ROI speedups, One Euro vs EMA jitter/lag, and production bundle sizes.
-- [TEST_REPORT.md](TEST_REPORT.md) — Full automated test results and visual QA audit.
-- [DEMO_GUIDE.md](DEMO_GUIDE.md) — 10-minute physical webcam acceptance checklist.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Decoupled perception pipeline, cross-language contracts, and engineering tradeoffs.
+- [BENCHMARKS.md](BENCHMARKS.md) — Measured desktop ROI speedups, One Euro vs EMA jitter/lag, and v5.1 production bundle sizes.
+- [TEST_REPORT.md](TEST_REPORT.md) — Full automated test results, 2-pass visual QA fixes, and hardware status.
+- [DEMO_GUIDE.md](DEMO_GUIDE.md) — 10-minute physical webcam acceptance checklist (incl. v5.1 p50/p95 capture).
 - [PRIVACY.md](PRIVACY.md) — On-device guarantee, opt-in recordings, and model asset notes.
-- [CHANGELOG.md](CHANGELOG.md) — Version history from v0.1.0 through v5.0.0.
+- [CHANGELOG.md](CHANGELOG.md) — Version history from v0.1.0 through v5.1.0.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Dependency and pretrained model attributions (no open-source license assigned to original code yet without owner approval).

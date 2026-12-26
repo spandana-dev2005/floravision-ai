@@ -1,4 +1,4 @@
-# FloraVision AI 5.0 — Measured Benchmarks
+# FloraVision AI 5.1 — Measured Benchmarks
 
 All figures below were measured directly from reproducible commands on the local Windows machine (Python `3.15.0` / OpenCV `5.0.0.93`, Node `v26.13.0` / Vite `6.4.6`). Zero invented FPS guarantees.
 
@@ -14,20 +14,25 @@ All figures below were measured directly from reproducible commands on the local
 
 ---
 
-## 2. Production Web Bundle Sizes (`web/dist`, `vite build`, 2222 modules)
+## 2. Production Web Bundle Sizes (`web/dist`, `vite build`, `2229` modules, `11.05s`)
 
 | Chunk | Raw Size | Gzipped | Loading |
 | :--- | ---: | ---: | :--- |
-| `index.html` | 1.29 kB | 0.62 kB | Initial |
-| `index.css` | 7.93 kB | 2.36 kB | Initial |
-| `index.js` (landing + store shell) | 34.53 kB | 12.06 kB | Initial |
-| `StudioShell.js` (6 studio modules) | 89.06 kB | 27.27 kB | Lazy (`Launch Studio`) |
+| `index.html` | 1.37 kB | 0.63 kB | Initial |
+| `index.css` | 8.19 kB | 2.42 kB | Initial |
+| `webglSupport.js` | 4.00 kB | 1.80 kB | Initial |
+| `index.js` (landing + store shell) | 37.94 kB | 12.75 kB | Initial |
+| `motion-vendor.js` (GSAP + ScrollTrigger) | 115.42 kB | 45.63 kB | Initial |
+| `react-vendor.js` | 252.73 kB | 77.73 kB | Initial |
+| `HeroHandScene.js` (3D articulated hand) | 8.94 kB | 3.01 kB | Lazy |
+| `StudioShell.js` (6 studio modules) | 101.12 kB | 30.74 kB | Lazy (`Launch Studio`) |
 | `mediapipe-vendor.js` | 136.71 kB | 40.87 kB | Lazy (`Enable Camera`) |
-| `GestureGarden.js` (optional 3D demo) | 30.97 kB | 9.27 kB | Lazy (`AR → 3D Garden`) |
-| `react-vendor.js` | 252.42 kB | 77.71 kB | Initial |
-| `three-vendor.js` | 882.85 kB | 237.87 kB | Lazy (`AR → 3D Garden`) |
+| `GestureGarden.js` (optional 3D demo) | 27.28 kB | 7.89 kB | Lazy (`AR → 3D Garden`) |
+| `three-vendor.js` | 882.88 kB | 237.88 kB | Lazy (`HeroHandScene` / `GestureGarden`) |
 
-*Local runtime model/WASM assets:* `hand_landmarker.task` (7.82 MB), `blaze_face_short_range.tflite` (230 KB), `web/public/wasm/*` (33 MB copied at build time, excluded from Git).
+*Tradeoff note vs v5.0:* Re-introducing the cinematic 3D articulated hand hero (`HeroHandScene`) and GSAP ScrollTrigger added lazy `three-vendor.js` + `motion-vendor.js` on the landing page, while keeping `StudioShell` and `mediapipe-vendor` strictly lazy-loaded and disposing all hero loops cleanly on entering Studio.
+
+*Local runtime model/WASM assets:* `hand_landmarker.task` (7.82 MB), `blaze_face_short_range.tflite` (230 KB), `web/public/wasm/*` (copied at build time via `copy-wasm.mjs`, excluded from Git).
 
 ---
 
@@ -43,7 +48,10 @@ All figures below were measured directly from reproducible commands on the local
 
 ---
 
-## 4. Not Yet Measured (Requires Physical Hardware)
-- Live hardware webcam inference FPS (`GPU` vs `CPU` WebGL delegate in Chrome/Edge).
+## 4. Not Yet Measured (Requires Physical Hardware Webcam)
+
+v5.1 adds built-in live readouts for **`p50 / p95 ms`**, **`Infer / Disp Hz`**, **`Infer / Cam`** resolution, **`Delegate`**, and **`Cam Dropped`** (`rVFC` `presentedFrames` delta), plus **Performance / Balanced / High Quality** presets (`384/512/768px`). The following **have NOT been measured yet** by the agent:
+
+- v5.0 baseline (`~6–13` infer FPS, `162.6 ms` capture, `~6–10` display FPS, fake `366` drops) vs v5.1 **live laptop webcam** `p50 / p95 ms` and `Infer / Disp Hz` across all three presets.
 - Real-user multi-pose confusion matrix for `k-NN (k=3)` vs `Nearest-Centroid`.
 - End-to-end camera-photon-to-screen latency.

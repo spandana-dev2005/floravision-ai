@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { computeContentRect, type ContentRect } from '../vision/coordinateMapping';
+import { perceptionBus } from '../vision/perceptionBus';
 
 interface CameraAlignedStageProps {
   mediaStream: MediaStream | null;
@@ -69,13 +70,10 @@ export function CameraAlignedStage({
       if (canvas && ctx) {
         const w = canvas.width;
         const h = canvas.height;
-        const rect = computeContentRect(
-          dimsRef.current.vw || 16,
-          dimsRef.current.vh || 9,
-          w,
-          h,
-          fit,
-        );
+        const bus = perceptionBus.get();
+        const vw = bus.videoWidth > 0 ? bus.videoWidth : dimsRef.current.vw || 16;
+        const vh = bus.videoHeight > 0 ? bus.videoHeight : dimsRef.current.vh || 9;
+        const rect = computeContentRect(vw, vh, w, h, fit);
         lastRectRef.current = {
           x: rect.x / dpr,
           y: rect.y / dpr,

@@ -20,6 +20,7 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
   const bgVideoRef = useRef<HTMLVideoElement>(null);
   const drawingRef = useRef(false);
   const prevPtRef = useRef<{ x: number; y: number } | null>(null);
+  const prevMidRef = useRef<{ x: number; y: number } | null>(null);
   const floralAccRef = useRef(0);
   const drawConfirmRef = useRef(0);
   const hueRef = useRef(190);
@@ -32,6 +33,8 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
   const [isEraser, setIsEraser] = useState(false);
   const [inputMode, setInputMode] = useState<'mouse' | 'gesture'>('mouse');
   const [showCamBg, setShowCamBg] = useState(true);
+  const [camOpacity, setCamOpacity] = useState(0.45);
+  const [drawState, setDrawState] = useState<'idle' | 'hover' | 'drawing' | 'lost'>('idle');
   const [confirmClear, setConfirmClear] = useState(false);
   const [cursorInfo, setCursorInfo] = useState<{ x: number; y: number; drawing: boolean } | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -136,9 +139,18 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
         ctx.strokeStyle = color;
       }
       ctx.beginPath();
-      ctx.moveTo(prev.x, prev.y);
-      ctx.lineTo(x, y);
+      const midX = (prev.x + x) * 0.5;
+      const midY = (prev.y + y) * 0.5;
+      const lastMid = prevMidRef.current;
+      if (lastMid) {
+        ctx.moveTo(lastMid.x, lastMid.y);
+        ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
+      } else {
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(midX, midY);
+      }
       ctx.stroke();
+      prevMidRef.current = { x: midX, y: midY };
     }
     ctx.restore();
     prevPtRef.current = { x, y };
@@ -146,11 +158,21 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
 
   // Strict gesture drawing with aspect-matched mapping + 2-frame debounce + hard break on tracking loss
   useEffect(() => {
-    if (inputMode !== 'gesture' || !camMeta.isLive || !latestHands.length) {
+    if (inputMode !== 'gesture') {
       drawConfirmRef.current = 0;
       prevPtRef.current = null;
+      prevMidRef.current = null;
+      floralAccRef.current = 0;
+      setDrawState(drawingRef.current ? 'drawing' : 'idle');
+      return;
+    }
+    if (!camMeta.isLive || !latestHands.length) {
+      drawConfirmRef.current = 0;
+      prevPtRef.current = null;
+      prevMidRef.current = null;
       floralAccRef.current = 0;
       setCursorInfo(null);
+      setDrawState(camMeta.isLive ? 'lost' : 'idle');
       return;
     }
     const canvas = canvasRef.current;
@@ -165,10 +187,12 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
     } else {
       drawConfirmRef.current = 0;
       prevPtRef.current = null;
+      prevMidRef.current = null;
       floralAccRef.current = 0;
     }
 
     const active = drawConfirmRef.current >= 2;
+    setDrawState(active ? 'drawing' : 'hover');
     setCursorInfo({
       x: (mapped.x / canvas.width) * 100,
       y: (mapped.y / canvas.height) * 100,
@@ -228,9 +252,27 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
     a.click();
   };
 
+  const stateBanner =
+    inputMode === 'mouse'
+      ? { label: drawingRef.current ? 'DRAWING ACTIVE (Mouse)' : 'MOUSE MODE — Click & drag to draw', cls: drawingRef.current ? 'fv-badge-live' : 'fv-badge-violet' }
+      : drawState === 'drawing'
+        ? { label: 'DRAWING ACTIVE — Index finger locked', cls: 'fv-badge-live' }
+        : drawState === 'lost'
+          ? { label: 'TRACKING LOST — Stroke lifted safely', cls: 'fv-badge-busy' }
+          : drawState === 'hover'
+            ? { label: 'HOVERING — Raise ONLY index finger to draw', cls: 'fv-badge-cyan' }
+            : { label: 'GESTURE MODE — Enable camera to air-draw', cls: 'fv-badge-busy' };
+
   return (
     <div className="fv-module-grid">
       <div ref={stageRef} className="fv-stage-box" style={{ background: '#070b15' }}>
+        <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, pointerEvents: 'none' }}>
+          <span role="status" className={`fv-badge ${stateBanner.cls}`}>{stateBanner.label}</span>
+          <span className="fv-badge fv-mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: Math.max(8, Math.min(18, size)), height: Math.max(8, Math.min(18, size)), borderRadius: '50%', background: isEraser ? '#64748b' : color, display: 'inline-block' }} />
+            {isEraser ? 'Eraser' : brush} • {size}px
+          </span>
+        </div>
         {mediaStream && camMeta.isLive && showCamBg && (
           <video
             ref={bgVideoRef}
@@ -238,7 +280,7 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
             playsInline
             muted
             aria-hidden="true"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', transform: 'scaleX(-1)', opacity: 0.4 }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', transform: 'scaleX(-1)', opacity: camOpacity }}
           />
         )}
         <canvas
@@ -254,6 +296,7 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
             pushHistory();
             drawingRef.current = true;
             prevPtRef.current = null;
+            prevMidRef.current = null;
             floralAccRef.current = 0;
             const p = toCoords(e);
             paintSegment(p.x, p.y);
@@ -265,8 +308,8 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
             if (!drawingRef.current || inputMode !== 'mouse') return;
             paintSegment(p.x, p.y);
           }}
-          onPointerUp={() => { drawingRef.current = false; prevPtRef.current = null; }}
-          onPointerLeave={() => { drawingRef.current = false; prevPtRef.current = null; setCursorInfo(null); }}
+          onPointerUp={() => { drawingRef.current = false; prevPtRef.current = null; prevMidRef.current = null; }}
+          onPointerLeave={() => { drawingRef.current = false; prevPtRef.current = null; prevMidRef.current = null; setCursorInfo(null); }}
         />
         {cursorInfo && (
           <span
@@ -300,9 +343,17 @@ export function CreativeStudio({ mediaStream }: { mediaStream: MediaStream | nul
             </button>
           </div>
           {camMeta.isLive && (
-            <button type="button" className="fv-btn fv-btn-outline" onClick={() => setShowCamBg(!showCamBg)}>
-              <Camera size={13} /> {showCamBg ? 'Hide Camera Backdrop' : 'Show Camera Backdrop'}
-            </button>
+            <>
+              <button type="button" className="fv-btn fv-btn-outline" onClick={() => setShowCamBg(!showCamBg)}>
+                <Camera size={13} /> {showCamBg ? 'Hide Camera Backdrop' : 'Show Camera Backdrop'}
+              </button>
+              {showCamBg && (
+                <label style={{ display: 'grid', gap: 3, fontSize: '0.74rem' }}>
+                  <span>Backdrop opacity: <span className="fv-mono">{Math.round(camOpacity * 100)}%</span></span>
+                  <input type="range" min={10} max={90} value={Math.round(camOpacity * 100)} onChange={(e) => setCamOpacity(Number(e.target.value) / 100)} />
+                </label>
+              )}
+            </>
           )}
           <p style={{ fontSize: '0.74rem', color: 'var(--fv-text-muted)' }}>
             Gesture draw requires Index finger raised alone (2-frame debounce, un-pinched) — strokes break cleanly on tracking loss.

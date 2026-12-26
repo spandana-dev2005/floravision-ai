@@ -1,8 +1,8 @@
 {
   "name": "floravision-web",
   "private": true,
-  "version": "5.0.0",
-  "description": "FloraVision AI 5.0 — Intelligent Touchless Interaction Platform: on-device computer vision, handedness-corrected mirroring, One Euro filtering, temporal swipes, calibrated Gesture Intelligence Engine, 6 dark engineering studio modules.",
+  "version": "5.1.0",
+  "description": "FloraVision AI 5.1 — Signature Edition: downscaled offscreen inference, rVFC real frame-drop telemetry, zero-render perceptionBus, 3D-aware thumb consensus, articulated 3D landmark hand landing page, and 6 dark engineering studio modules.",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-wasm.mjs",

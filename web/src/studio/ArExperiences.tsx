@@ -6,6 +6,7 @@ import { CameraAlignedStage } from '../components/CameraAlignedStage';
 import { getFingerStates, type TrackedHand } from '../gestures/types';
 import { getCameraUiMeta } from '../vision/cameraState';
 import { mapNormToStage } from '../vision/coordinateMapping';
+import { perceptionBus } from '../vision/perceptionBus';
 import type { FaceDetectionBox } from '../vision/browserHandEngine';
 
 const GestureGarden = lazy(() =>
@@ -123,8 +124,9 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
       const dt = Math.min(0.06, Math.max(0.001, (nowMs - (prevTsRef.current || nowMs)) / 1000));
       prevTsRef.current = nowMs;
       const t = motionPaused ? 0 : nowMs / 1000;
-      const hands = handsRef.current;
-      const faces = facesRef.current;
+      const bus = perceptionBus.get();
+      const hands = bus.source !== 'none' ? bus.hands : handsRef.current;
+      const faces = bus.source !== 'none' ? bus.faces : facesRef.current;
 
       const anchors: Array<{ x: number; y: number; r: number; color: string }> = [];
       if (hands.length) {
@@ -133,7 +135,7 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
             (hand.landmarks[9].x - hand.landmarks[0].x) * rect.width,
             (hand.landmarks[9].y - hand.landmarks[0].y) * rect.height,
           );
-          const scaledR = Math.max(14 * dpr, Math.min(46 * dpr, palmSizePx * 0.24));
+          const scaledR = Math.max(12 * dpr, Math.min(34 * dpr, palmSizePx * 0.165));
           const fs = getFingerStates(hand.landmarks, hand.handedness);
           TIPS.forEach((tipIdx, fi) => {
             if (fs[NAMES[fi]]) {
@@ -320,6 +322,9 @@ export function ArExperiences({ mediaStream }: { mediaStream: MediaStream | null
               </h3>
               <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-secondary)' }}>
                 Effects are applications of the gesture engine. Sizes scale dynamically from palm length and face width using exact <code>contain</code> alignment.
+              </p>
+              <p style={{ fontSize: '0.75rem', color: 'var(--fv-cyan)' }}>
+                Raise fingers to bloom • Tilt head for Floral Crown • Move hand or cursor to guide effects
               </p>
               {arSubMode === 'companions' && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>

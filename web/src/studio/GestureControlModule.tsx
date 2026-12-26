@@ -1,41 +1,48 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Hand, Monitor, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hand, Monitor, ShieldCheck, Sliders } from 'lucide-react';
 import { SLIDE_COUNT, useFloraStore } from '../app/store';
 import { computePinchRatio, PINCH_DOWN_RATIO, PINCH_UP_RATIO } from '../gestures/types';
 import { getCameraUiMeta } from '../vision/cameraState';
 import { OneEuro2D } from '../vision/oneEuroFilter';
+import { perceptionBus } from '../vision/perceptionBus';
 
 const SLIDES = [
   {
     kicker: '01 • PROBLEM',
-    title: 'Reliable Touchless HCI on Commodity Webcams',
-    body: 'Most gesture demos break on non-16:9 screens, invert handedness on mirrored feeds, flicker into "Unknown", and spam unintended triggers. FloraVision AI 5.0 fixes the signal pipeline first.',
+    title: 'Real-Time Touchless HCI on Commodity Laptops',
+    body: 'Naive webcam demos suffer from 160ms inference lag, cover-crop drift, inverted handedness, and flickering gestures. FloraVision 5.1 fixes the full signal chain with downscaled offscreen inference and ref-based rendering.',
+    accent: '#22d3ee',
   },
   {
-    kicker: '02 • SIGNAL PIPELINE',
-    title: 'Mirror → Handedness Swap → One Euro → Hysteresis',
-    body: 'Raw video frames pass through MediaPipe Tasks Vision, flip X + swap Left↔Right to match selfie geometry, suppress jitter via adaptive One Euro filtering, and enforce enter/hold/exit phases.',
+    kicker: '02 • PERFORMANCE',
+    title: 'Independent Capture, Inference & 60Hz Display Loops',
+    body: 'requestVideoFrameCallback feeds an offscreen 384–768px canvas into MediaPipe Tasks while a zero-render perception bus drives smooth canvas overlays independently of CPU/GPU inference speed.',
+    accent: '#8b5cf6',
   },
   {
-    kicker: '03 • TEMPORAL INTELLIGENCE',
-    title: 'Swipes Are Trajectories, Not Static Poses',
-    body: 'Palm-size-normalized displacement, straightness ratio, velocity thresholds, and refractory cooldowns separate Swipe Left/Right/Up/Down and Pinch & Release cleanly from static poses.',
+    kicker: '03 • GESTURE GEOMETRY',
+    title: '3D-Aware Thumb Consensus & Orientation Resilience',
+    body: 'Joint extension angles (CMC→MCP→IP→TIP), palm-normalized abduction, and mirrored lateral cues work reliably across palm-front, rotated, and dorsal open palms while keeping ambiguous poses Unknown.',
+    accent: '#10b981',
   },
   {
-    kicker: '04 • PRIVACY & SAFETY',
+    kicker: '04 • TEMPORAL INTELLIGENCE',
+    title: 'Swipe Trajectories & Release-Gated Events',
+    body: 'Palm-size-normalized displacement, straightness ratio, velocity thresholds, and refractory cooldowns turn intentional Left/Right swipes into clean slide navigation without accidental repeats.',
+    accent: '#f59e0b',
+  },
+  {
+    kicker: '05 • PRIVACY & SAFETY',
     title: '100% On-Device Inference & Safe Desktop Control',
-    body: 'Frames never leave your browser or PC. Native Windows Virtual Mouse enforces Dry-Run default, 2-second arming countdown, pyautogui.FAILSAFE = True, Esc, and Ctrl+Shift+F12 stops.',
-  },
-  {
-    kicker: '05 • CROSS-LANGUAGE CONTRACTS',
-    title: 'Shared Schemas & Test Fixtures',
-    body: 'Python Studio (PySide6 + OpenCV) and Web Studio (React + TypeScript + Three.js) validate the exact same JSON rule schema and 21-point normalized landmark fixtures.',
+    body: 'Frames never leave your device. Native Windows OS cursor control stays desktop-exclusive in Python Studio with Dry-Run default, 2s countdown, pyautogui.FAILSAFE = True, Esc, and Ctrl+Shift+F12 stops.',
+    accent: '#f472b6',
   },
 ];
 
-interface BoxItem {
+interface BoardCard {
   id: string;
   label: string;
+  sub: string;
   x: number;
   y: number;
   color: string;
@@ -43,7 +50,8 @@ interface BoxItem {
 
 export function GestureControlModule() {
   const cameraState = useFloraStore((s) => s.cameraState);
-  const latestHands = useFloraStore((s) => s.latestHands);
+  const gestureControlArmed = useFloraStore((s) => s.gestureControlArmed);
+  const setGestureControlArmed = useFloraStore((s) => s.setGestureControlArmed);
   const activeSlideIndex = useFloraStore((s) => s.activeSlideIndex);
   const nextSlide = useFloraStore((s) => s.nextSlide);
   const prevSlide = useFloraStore((s) => s.prevSlide);
@@ -52,53 +60,75 @@ export function GestureControlModule() {
   const meta = getCameraUiMeta(cameraState);
   const smootherRef = useRef(new OneEuro2D(1.5, 0.35, 1.0));
   const [cursor, setCursor] = useState({ x: 50, y: 50, pinching: false });
-  const [items, setItems] = useState<BoxItem[]>([
-    { id: 'c1', label: 'Node A', x: 22, y: 42, color: '#8b5cf6' },
-    { id: 'c2', label: 'Node B', x: 52, y: 58, color: '#22d3ee' },
-    { id: 'c3', label: 'Node C', x: 76, y: 38, color: '#10b981' },
+  const [cards, setCards] = useState<BoardCard[]>([
+    { id: 'pipe-mp', label: 'MediaPipe Tasks', sub: '384–768px infer', x: 20, y: 36, color: '#22d3ee' },
+    { id: 'pipe-oe', label: 'One Euro Filter', sub: '-83.6% jitter', x: 50, y: 62, color: '#8b5cf6' },
+    { id: 'pipe-fsm', label: 'Gesture FSM', sub: 'Enter/Hold/Exit', x: 78, y: 36, color: '#10b981' },
   ]);
   const [grabbedId, setGrabbedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const wasPinchingRef = useRef(false);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+  const grabbedRef = useRef<string | null>(null);
+  grabbedRef.current = grabbedId;
 
-  // Live gesture-driven cursor inside sandbox (strictly browser-bounded!)
+  // High-frequency bus listener decoupled from React parent re-renders
   useEffect(() => {
-    if (!meta.isLive || !latestHands.length) {
-      if (wasPinchingRef.current) {
-        wasPinchingRef.current = false;
-        setGrabbedId(null);
+    if (!meta.isLive || !gestureControlArmed) return;
+    return perceptionBus.subscribe((frame) => {
+      if (!frame.hands.length) {
+        if (wasPinchingRef.current) {
+          wasPinchingRef.current = false;
+          setGrabbedId(null);
+        }
+        return;
       }
-      return;
-    }
-    const h = latestHands[0];
-    if (h.landmarks.length < 21) return;
-    const tip = h.landmarks[8];
-    const smooth = smootherRef.current.filter(tip.x, tip.y, performance.now());
-    const cx = Math.max(4, Math.min(96, smooth.x * 100));
-    const cy = Math.max(6, Math.min(94, smooth.y * 100));
-    const ratio = computePinchRatio(h.landmarks);
-    const nowPinch = wasPinchingRef.current ? ratio < PINCH_UP_RATIO : ratio < PINCH_DOWN_RATIO;
+      const h = frame.hands[0];
+      if (h.landmarks.length < 21) return;
+      const tip = h.landmarks[8];
+      const smooth = smootherRef.current.filter(tip.x, tip.y, frame.timestampMs || performance.now());
+      const cx = Math.max(6, Math.min(94, smooth.x * 100));
+      const cy = Math.max(10, Math.min(90, smooth.y * 100));
+      const ratio = computePinchRatio(h.landmarks);
+      const nowPinch = wasPinchingRef.current ? ratio < PINCH_UP_RATIO : ratio < PINCH_DOWN_RATIO;
 
-    if (nowPinch && !wasPinchingRef.current) {
-      const hit = items.find((it) => Math.hypot(it.x - cx, it.y - cy) < 12);
-      setGrabbedId(hit?.id ?? null);
-    } else if (!nowPinch && wasPinchingRef.current) {
-      setGrabbedId(null);
-    } else if (nowPinch && grabbedId) {
-      setItems((prev) => prev.map((it) => (it.id === grabbedId ? { ...it, x: cx, y: cy } : it)));
-    }
-    wasPinchingRef.current = nowPinch;
-    setCursor({ x: cx, y: cy, pinching: nowPinch });
-  }, [latestHands, meta.isLive, grabbedId, items]);
+      if (nowPinch && !wasPinchingRef.current) {
+        const hit = cardsRef.current.find((it) => Math.hypot(it.x - cx, it.y - cy) < 15);
+        setGrabbedId(hit?.id ?? null);
+        setSelectedId(hit?.id ?? null);
+      } else if (!nowPinch && wasPinchingRef.current) {
+        setGrabbedId(null);
+      } else if (nowPinch && grabbedRef.current) {
+        const gid = grabbedRef.current;
+        setCards((prev) => prev.map((it) => (it.id === gid ? { ...it, x: cx, y: cy } : it)));
+      }
+      wasPinchingRef.current = nowPinch;
+      setCursor({ x: cx, y: cy, pinching: nowPinch });
+    });
+  }, [meta.isLive, gestureControlArmed]);
 
   const slide = SLIDES[activeSlideIndex % SLIDE_COUNT];
+  const selectedCard = cards.find((c) => c.id === selectedId);
 
   return (
     <div className="fv-module-grid">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-        {/* Presentation Deck Navigation (Swipe Left / Right + Buttons) */}
+        {/* Live Touchless Presentation Deck */}
         <section className="fv-panel" style={{ padding: 18, display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <span className="fv-badge fv-badge-violet">Presentation Control • {activeSlideIndex + 1} / {SLIDE_COUNT}</span>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className="fv-badge fv-badge-violet">Presentation Control • {activeSlideIndex + 1} / {SLIDE_COUNT}</span>
+              <button
+                type="button"
+                aria-pressed={gestureControlArmed}
+                className={`fv-btn ${gestureControlArmed ? 'fv-btn-emerald' : 'fv-btn-outline'}`}
+                style={{ minBlockSize: 30, fontSize: '0.78rem' }}
+                onClick={() => setGestureControlArmed(!gestureControlArmed)}
+              >
+                <Sliders size={12} /> {gestureControlArmed ? 'Swipe Control ON' : 'Enable Touchless Control'}
+              </button>
+            </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               {lastTemporal && <span className="fv-badge fv-badge-cyan">Last: {lastTemporal}</span>}
               <button type="button" className="fv-btn fv-btn-outline" style={{ minBlockSize: 30 }} onClick={prevSlide} aria-label="Previous slide">
@@ -110,68 +140,99 @@ export function GestureControlModule() {
             </div>
           </div>
 
-          <div className="fv-panel-alt" style={{ padding: 20, minHeight: 138, display: 'grid', alignContent: 'center', gap: 6 }}>
-            <span className="fv-mono" style={{ fontSize: '0.72rem', color: 'var(--fv-cyan)', fontWeight: 700 }}>{slide.kicker}</span>
-            <h2 style={{ fontSize: '1.3rem' }}>{slide.title}</h2>
-            <p style={{ fontSize: '0.88rem', color: 'var(--fv-text-secondary)', maxWidth: 720 }}>{slide.body}</p>
+          <div
+            className="fv-panel-alt"
+            style={{
+              padding: '22px 24px',
+              minHeight: 146,
+              display: 'grid',
+              alignContent: 'center',
+              gap: 8,
+              borderColor: `${slide.accent}55`,
+            }}
+          >
+            <span className="fv-mono" style={{ fontSize: '0.72rem', color: slide.accent, fontWeight: 700 }}>{slide.kicker}</span>
+            <h2 style={{ fontSize: '1.35rem' }}>{slide.title}</h2>
+            <p style={{ fontSize: '0.88rem', color: 'var(--fv-text-secondary)', maxWidth: 740 }}>{slide.body}</p>
           </div>
-          <p style={{ fontSize: '0.76rem', color: 'var(--fv-text-muted)' }}>
-            Enable camera and arm rules in Automation Lab to advance slides with <strong>Swipe Right →</strong> / <strong>Swipe Left ←</strong>, or click Prev/Next anytime.
-          </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: '0.76rem', color: 'var(--fv-text-muted)' }}>
+            <span><strong>Swipe Right →</strong> Next Slide • <strong>Swipe Left ←</strong> Prev Slide • <strong>Pinch</strong> Grab pipeline cards</span>
+            <span className="fv-mono">Progress: {Math.round(((activeSlideIndex + 1) / SLIDE_COUNT) * 100)}%</span>
+          </div>
         </section>
 
-        {/* Browser-Bounded Pointer & Pinch Drag Sandbox */}
+        {/* Spatial Architecture Arrangement Workspace */}
         <section className="fv-panel" style={{ padding: 16, display: 'grid', gap: 10, flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <h3 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Hand size={16} color="#22d3ee" /> Touchless Pointer &amp; Pinch Drag Sandbox
+            <h3 style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Hand size={16} color="#22d3ee" /> Spatial Pipeline Arrangement (Pinch &amp; Drag)
             </h3>
-            <span className="fv-badge">{meta.isLive ? 'Live Hand Pointer' : 'Mouse Fallback Active'}</span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <span className={`fv-badge ${cursor.pinching ? 'fv-badge-live' : ''}`}>
+                {cursor.pinching ? 'PINCH ACTIVE' : 'OPEN'}
+              </span>
+              <span className="fv-badge fv-mono">
+                x:{Math.round(cursor.x)}% y:{Math.round(cursor.y)}%
+              </span>
+              {selectedCard && <span className="fv-badge fv-badge-cyan">Selected: {selectedCard.label}</span>}
+            </div>
           </div>
 
           <div
-            aria-label="Touchless pointer interaction sandbox"
+            aria-label="Touchless spatial pipeline manipulation workspace"
             style={{
               position: 'relative',
               minHeight: 240,
               borderRadius: 10,
-              background: '#080e1c',
+              background: 'radial-gradient(circle at 50% 45%, #111b33 0%, #070b15 100%)',
               border: '1px solid var(--fv-border-strong)',
               overflow: 'hidden',
             }}
             onPointerMove={(e) => {
-              if (meta.isLive) return;
+              if (meta.isLive && gestureControlArmed) return;
               const r = e.currentTarget.getBoundingClientRect();
-              const x = Math.max(4, Math.min(96, ((e.clientX - r.left) / r.width) * 100));
-              const y = Math.max(6, Math.min(94, ((e.clientY - r.top) / r.height) * 100));
+              const x = Math.max(8, Math.min(92, ((e.clientX - r.left) / r.width) * 100));
+              const y = Math.max(12, Math.min(88, ((e.clientY - r.top) / r.height) * 100));
               setCursor((c) => ({ ...c, x, y }));
               if (grabbedId) {
-                setItems((prev) => prev.map((it) => (it.id === grabbedId ? { ...it, x, y } : it)));
+                setCards((prev) => prev.map((it) => (it.id === grabbedId ? { ...it, x, y } : it)));
               }
             }}
             onPointerUp={() => setGrabbedId(null)}
             onPointerLeave={() => setGrabbedId(null)}
           >
-            {items.map((it) => (
+            {/* Live SVG flow connectors between pipeline cards */}
+            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+              <line x1={cards[0].x} y1={cards[0].y} x2={cards[1].x} y2={cards[1].y} stroke="rgba(139,92,246,0.45)" strokeWidth="0.6" strokeDasharray="2 2" />
+              <line x1={cards[1].x} y1={cards[1].y} x2={cards[2].x} y2={cards[2].y} stroke="rgba(34,211,238,0.45)" strokeWidth="0.6" strokeDasharray="2 2" />
+            </svg>
+
+            {cards.map((it) => (
               <button
                 key={it.id}
                 type="button"
-                onPointerDown={() => setGrabbedId(it.id)}
+                onPointerDown={() => {
+                  setGrabbedId(it.id);
+                  setSelectedId(it.id);
+                }}
                 style={{
                   position: 'absolute',
                   left: `${it.x}%`,
                   top: `${it.y}%`,
                   transform: 'translate(-50%, -50%)',
-                  padding: '10px 16px',
-                  borderRadius: 8,
-                  border: `2px solid ${it.color}`,
-                  background: grabbedId === it.id ? `${it.color}44` : 'rgba(19, 28, 49, 0.92)',
+                  padding: '11px 16px',
+                  borderRadius: 10,
+                  border: `1.5px solid ${it.color}`,
+                  background: grabbedId === it.id ? `${it.color}33` : 'rgba(15, 23, 42, 0.94)',
                   color: '#f1f5f9',
-                  fontWeight: 600,
                   cursor: 'grab',
+                  textAlign: 'left',
+                  minWidth: 140,
+                  boxShadow: grabbedId === it.id ? `0 0 24px ${it.color}55` : '0 8px 22px rgba(0,0,0,0.4)',
                 }}
               >
-                {it.label}
+                <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{it.label}</div>
+                <div className="fv-mono" style={{ fontSize: '0.68rem', color: it.color }}>{it.sub}</div>
               </button>
             ))}
 
@@ -182,8 +243,8 @@ export function GestureControlModule() {
                 position: 'absolute',
                 left: `${cursor.x}%`,
                 top: `${cursor.y}%`,
-                width: cursor.pinching ? 18 : 24,
-                height: cursor.pinching ? 18 : 24,
+                width: cursor.pinching ? 18 : 26,
+                height: cursor.pinching ? 18 : 26,
                 transform: 'translate(-50%, -50%)',
                 borderRadius: '50%',
                 border: `2px solid ${cursor.pinching ? '#10b981' : '#22d3ee'}`,
@@ -195,7 +256,7 @@ export function GestureControlModule() {
         </section>
       </div>
 
-      {/* Right Rail: Honest Browser Boundary + Native Desktop Virtual Mouse */}
+      {/* Right Rail: Native Desktop Virtual Mouse Boundary */}
       <aside className="fv-right-rail">
         <section className="fv-panel" style={{ padding: 14, display: 'grid', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -204,14 +265,14 @@ export function GestureControlModule() {
           </div>
           <span className="fv-badge fv-badge-violet" style={{ justifySelf: 'start' }}>Desktop-Exclusive (Windows)</span>
           <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-secondary)' }}>
-            Web browsers cannot control your operating system cursor for security reasons. Native OS pointer control lives exclusively in <strong>FloraVision Studio</strong> (Python + PyAutoGUI).
+            Web browsers sandbox OS cursor control for security. Real system pointer control runs exclusively inside <strong>FloraVision Studio</strong> (Python + PyAutoGUI).
           </p>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.78rem', color: 'var(--fv-text-muted)', display: 'grid', gap: 4 }}>
             <li>Disarmed &amp; Dry-Run Preview by default</li>
             <li>Explicit 2-second arming countdown</li>
             <li><code>pyautogui.FAILSAFE = True</code> enforced</li>
             <li><code>Esc</code> &amp; <code>Ctrl+Shift+F12</code> emergency stops</li>
-            <li>Auto-releases held mouse buttons on tracking loss</li>
+            <li>Releases held mouse buttons on tracking loss</li>
           </ul>
           <div className="fv-panel-alt fv-mono" style={{ padding: '8px 10px', fontSize: '0.74rem', color: 'var(--fv-cyan)' }}>
             .\launch_flora.bat

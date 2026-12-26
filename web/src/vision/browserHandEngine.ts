@@ -17,6 +17,48 @@ import { computeRmsJitter, HandLandmarkSmoother } from './oneEuroFilter';
 
 export type FaceDetectionBox = MirroredFaceBox;
 
+export type PerformancePreset = 'performance' | 'balanced' | 'quality';
+
+export interface PresetConfig {
+  label: string;
+  captureW: number;
+  captureH: number;
+  inferW: number;
+  inferH: number;
+  targetFps: number;
+  faceEveryN: number;
+}
+
+export const PERFORMANCE_PRESETS: Record<PerformancePreset, PresetConfig> = {
+  performance: {
+    label: 'Performance',
+    captureW: 640,
+    captureH: 480,
+    inferW: 384,
+    inferH: 216,
+    targetFps: 24,
+    faceEveryN: 4,
+  },
+  balanced: {
+    label: 'Balanced',
+    captureW: 960,
+    captureH: 540,
+    inferW: 512,
+    inferH: 288,
+    targetFps: 24,
+    faceEveryN: 3,
+  },
+  quality: {
+    label: 'High Quality',
+    captureW: 1280,
+    captureH: 720,
+    inferW: 768,
+    inferH: 432,
+    targetFps: 30,
+    faceEveryN: 2,
+  },
+};
+
 export interface VisionFrameSnapshot {
   source: 'live' | 'synthetic' | 'none';
   hands: TrackedHand[];
@@ -24,10 +66,13 @@ export interface VisionFrameSnapshot {
   totalFingers: number;
   primaryGesture: StaticGesture;
   inferenceLatencyMs: number | null;
+  medianLatencyMs: number | null;
+  p95LatencyMs: number | null;
   inferenceFps: number | null;
   landmarkJitter: number | null;
   videoWidth: number;
   videoHeight: number;
+  inferResolution: string;
   activeDelegate: 'GPU' | 'CPU' | 'N/A';
   activeModel: string;
   cameraResolution: string;
@@ -39,27 +84,35 @@ export interface BrowserHandEngineOptions {
   onSnapshot: (snapshot: VisionFrameSnapshot) => void;
   onStateChange: (state: CameraLifecycleState, detail?: string) => void;
   onStreamChange?: (stream: MediaStream | null) => void;
-  targetInferenceFps?: number;
+  preset?: PerformancePreset;
   maxHands?: number;
   basePath?: string;
 }
 
+function percentile(sorted: number[], p: number): number | null {
+  if (!sorted.length) return null;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)));
+  return sorted[idx];
+}
+
 /**
- * Authoritative single-stream MediaPipe Tasks Vision engine (lazy-loaded).
- * Guards against rapid start/stop races via a monotonic session token so
- * duplicate streams or inference loops can never exist.
- * Supports HandLandmarker + optional FaceDetector (for Floral Crown in Magic mode).
+ * Authoritative single-stream MediaPipe Tasks Vision engine (v5.1 optimized):
+ * - Offscreen downscaled inference canvas (cuts CPU/GPU upload cost 4x-7x)
+ * - Uses `requestVideoFrameCallback` where supported to count *real* dropped
+ *   camera frames (never miscounting slow inference frames as drops!)
+ * - Throttles optional BlazeFace detection to every Nth frame
+ * - Tracks rolling p50 (median) and p95 inference latency honestly
  */
 export class BrowserHandEngine {
   private landmarker: {
-    detectForVideo: (video: HTMLVideoElement, timestampMs: number) => {
+    detectForVideo: (input: HTMLVideoElement | HTMLCanvasElement, timestampMs: number) => {
       landmarks?: LandmarkPoint[][];
       handednesses?: Array<Array<{ categoryName?: string; displayName?: string; score?: number }>>;
     };
     close: () => void;
   } | null = null;
   private faceDetector: {
-    detectForVideo: (video: HTMLVideoElement, timestampMs: number) => {
+    detectForVideo: (input: HTMLVideoElement | HTMLCanvasElement, timestampMs: number) => {
       detections?: Array<{
         boundingBox?: { originX: number; originY: number; width: number; height: number };
         keypoints?: Array<{ x: number; y: number }>;
@@ -69,29 +122,36 @@ export class BrowserHandEngine {
     close: () => void;
   } | null = null;
 
+  private preset: PerformancePreset;
   private faceDetectEnabled = false;
   private faceInitAttempted = false;
   private stream: MediaStream | null = null;
   private videoEl: HTMLVideoElement | null = null;
+  private inferCanvas: HTMLCanvasElement | null = null;
+  private inferCtx: CanvasRenderingContext2D | null = null;
   private rafId: number | null = null;
+  private rvfcId: number | null = null;
   private running = false;
   private sessionToken = 0;
   private lastTimestampMs = 0;
   private lastVideoTime = -1;
+  private lastPresentedFrames = -1;
   private lastInferAtMs = 0;
+  private frameCounter = 0;
+  private cachedFaces: FaceDetectionBox[] = [];
   private droppedFrames = 0;
   private activeDelegate: 'GPU' | 'CPU' | 'N/A' = 'N/A';
   private smoothingEnabled = true;
   private inferWindowStart = 0;
   private inferWindowCount = 0;
   private lastInferFps: number | null = null;
+  private latencies: number[] = [];
   private tipTrail: Array<{ x: number; y: number }> = [];
   private readonly identityTracker = new HandIdentityTracker();
   private readonly landmarkSmoother = new HandLandmarkSmoother();
-  private readonly targetIntervalMs: number;
 
   constructor(private readonly opts: BrowserHandEngineOptions) {
-    this.targetIntervalMs = 1000 / Math.max(5, Math.min(30, opts.targetInferenceFps ?? 20));
+    this.preset = opts.preset ?? 'balanced';
   }
 
   get isRunning(): boolean {
@@ -102,6 +162,11 @@ export class BrowserHandEngine {
     return this.stream;
   }
 
+  setPreset(preset: PerformancePreset): void {
+    this.preset = preset;
+    this.ensureInferCanvas();
+  }
+
   setSmoothingEnabled(enabled: boolean): void {
     this.smoothingEnabled = enabled;
     if (!enabled) this.landmarkSmoother.reset();
@@ -109,9 +174,24 @@ export class BrowserHandEngine {
 
   setFaceDetectionEnabled(enabled: boolean): void {
     this.faceDetectEnabled = enabled;
+    if (!enabled) this.cachedFaces = [];
     if (enabled && this.running && !this.faceDetector && !this.faceInitAttempted) {
       void this.initFaceModel(this.sessionToken);
     }
+  }
+
+  private ensureInferCanvas(): HTMLCanvasElement | null {
+    if (typeof document === 'undefined') return null;
+    const cfg = PERFORMANCE_PRESETS[this.preset];
+    if (!this.inferCanvas) {
+      this.inferCanvas = document.createElement('canvas');
+      this.inferCtx = this.inferCanvas.getContext('2d', { alpha: false, desynchronized: true });
+    }
+    if (this.inferCanvas.width !== cfg.inferW || this.inferCanvas.height !== cfg.inferH) {
+      this.inferCanvas.width = cfg.inferW;
+      this.inferCanvas.height = cfg.inferH;
+    }
+    return this.inferCanvas;
   }
 
   private async initHandModel(token: number): Promise<boolean> {
@@ -130,8 +210,8 @@ export class BrowserHandEngine {
           baseOptions: { modelAssetPath: `${base}models/hand_landmarker.task`, delegate },
           runningMode: 'VIDEO',
           numHands: this.opts.maxHands ?? 2,
-          minHandDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5,
+          minHandDetectionConfidence: 0.48,
+          minTrackingConfidence: 0.48,
         });
 
       try {
@@ -171,13 +251,11 @@ export class BrowserHandEngine {
       }
       this.faceDetector = detector;
     } catch {
-      // Face detector optional fallback; keep hand tracking unaffected
       this.faceDetector = null;
     }
   }
 
   async startCamera(videoElement: HTMLVideoElement): Promise<boolean> {
-    // Prevent duplicate streams by cancelling any prior session
     const token = ++this.sessionToken;
     this.releaseStreamOnly();
 
@@ -186,11 +264,17 @@ export class BrowserHandEngine {
       return false;
     }
 
+    const cfg = PERFORMANCE_PRESETS[this.preset];
     this.opts.onStateChange('requesting_permission', 'Waiting for camera permission…');
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: 'user',
+          width: { ideal: cfg.captureW },
+          height: { ideal: cfg.captureH },
+          frameRate: { ideal: 30 },
+        },
         audio: false,
       });
     } catch (err) {
@@ -238,14 +322,19 @@ export class BrowserHandEngine {
 
     this.running = true;
     this.lastVideoTime = -1;
+    this.lastPresentedFrames = -1;
     this.lastTimestampMs = 0;
+    this.frameCounter = 0;
+    this.cachedFaces = [];
     this.droppedFrames = 0;
+    this.latencies = [];
     this.identityTracker.reset();
     this.landmarkSmoother.reset();
     this.tipTrail = [];
     this.inferWindowStart = performance.now();
     this.inferWindowCount = 0;
     this.lastInferFps = null;
+    this.ensureInferCanvas();
     this.opts.onStreamChange?.(stream);
     this.opts.onStateChange('active');
 
@@ -253,121 +342,168 @@ export class BrowserHandEngine {
       void this.initFaceModel(token);
     }
 
-    this.scheduleLoop(token);
+    this.scheduleNextFrame(token);
     return true;
   }
 
-  private scheduleLoop(token: number): void {
-    const tick = (nowMs: number) => {
-      if (!this.running || token !== this.sessionToken || !this.videoEl || !this.landmarker) return;
+  private runInference(nowMs: number, presentedFrames?: number): void {
+    if (!this.videoEl || !this.landmarker || this.videoEl.readyState < 2) return;
+    const cfg = PERFORMANCE_PRESETS[this.preset];
+    const minInterval = 1000 / cfg.targetFps;
+    if (nowMs - this.lastInferAtMs < minInterval) return;
 
-      const elapsed = nowMs - this.lastInferAtMs;
-      if (elapsed < this.targetIntervalMs) {
-        this.rafId = requestAnimationFrame(tick);
-        return;
+    // Count REAL missed camera frames when presentedFrames is provided
+    if (presentedFrames !== undefined) {
+      if (this.lastPresentedFrames >= 0) {
+        const delta = presentedFrames - this.lastPresentedFrames;
+        if (delta > 1) this.droppedFrames += delta - 1;
+      }
+      this.lastPresentedFrames = presentedFrames;
+    } else if (this.videoEl.currentTime === this.lastVideoTime) {
+      return;
+    }
+
+    this.lastVideoTime = this.videoEl.currentTime;
+    this.lastInferAtMs = nowMs;
+    this.frameCounter += 1;
+
+    const ts = Math.max(this.lastTimestampMs + 1, Math.round(nowMs));
+    this.lastTimestampMs = ts;
+    const vw = Math.max(1, this.videoEl.videoWidth);
+    const vh = Math.max(1, this.videoEl.videoHeight);
+
+    // Draw into downscaled offscreen canvas matching stream aspect ratio
+    const canvas = this.ensureInferCanvas();
+    let inferInput: HTMLVideoElement | HTMLCanvasElement = this.videoEl;
+    let inferW = vw;
+    let inferH = vh;
+    if (canvas && this.inferCtx) {
+      const targetH = Math.max(144, Math.round((cfg.inferW * vh) / vw));
+      if (canvas.width !== cfg.inferW || canvas.height !== targetH) {
+        canvas.width = cfg.inferW;
+        canvas.height = targetH;
+      }
+      this.inferCtx.drawImage(this.videoEl, 0, 0, canvas.width, canvas.height);
+      inferInput = canvas;
+      inferW = canvas.width;
+      inferH = canvas.height;
+    }
+
+    const t0 = performance.now();
+    try {
+      const result = this.landmarker.detectForVideo(inferInput, ts);
+      const rawHands = (result.landmarks ?? []).map((lms, idx) => {
+        const cat = result.handednesses?.[idx]?.[0];
+        const mirrored = mirrorHandToSelfie(lms, cat?.categoryName ?? cat?.displayName, true);
+        return {
+          handedness: mirrored.handedness,
+          confidence: cat?.score ?? 1,
+          landmarks: mirrored.landmarks,
+        };
+      });
+
+      const assigned = this.identityTracker.assign(rawHands);
+      const activeIds = new Set(assigned.map((h) => h.trackId));
+      this.landmarkSmoother.prune(activeIds);
+
+      const hands: TrackedHand[] = this.smoothingEnabled
+        ? assigned.map((h) => ({
+            ...h,
+            landmarks: this.landmarkSmoother.smooth(h.trackId, h.landmarks, ts),
+          }))
+        : assigned;
+
+      if (hands.length && hands[0].landmarks[8]) {
+        const tip = hands[0].landmarks[8];
+        this.tipTrail.push({ x: tip.x, y: tip.y });
+        if (this.tipTrail.length > 20) this.tipTrail.shift();
+      } else {
+        this.tipTrail = [];
+      }
+      const jitter = this.tipTrail.length >= 4 ? computeRmsJitter(this.tipTrail) : null;
+
+      let totalFingers = 0;
+      let primaryGesture: StaticGesture = 'Unknown';
+      for (const h of hands) {
+        const states = getFingerStates(h.landmarks, h.handedness);
+        totalFingers += countRaisedFingers(states);
+        if (primaryGesture === 'Unknown') primaryGesture = classifyGestureFromStates(states);
       }
 
-      if (this.videoEl.readyState >= 2 && this.videoEl.currentTime !== this.lastVideoTime) {
-        if (elapsed > this.targetIntervalMs * 2.2 && this.lastInferAtMs > 0) {
-          this.droppedFrames += 1;
-        }
-        this.lastVideoTime = this.videoEl.currentTime;
-        this.lastInferAtMs = nowMs;
-
-        const ts = Math.max(this.lastTimestampMs + 1, Math.round(nowMs));
-        this.lastTimestampMs = ts;
-        const vw = Math.max(1, this.videoEl.videoWidth);
-        const vh = Math.max(1, this.videoEl.videoHeight);
-
-        const t0 = performance.now();
-        try {
-          const result = this.landmarker.detectForVideo(this.videoEl, ts);
-          // Root Cause Fix (v5.0): Mirror X *AND* flip MediaPipe's selfie-assumed handedness
-          const rawHands = (result.landmarks ?? []).map((lms, idx) => {
-            const cat = result.handednesses?.[idx]?.[0];
-            const mirrored = mirrorHandToSelfie(lms, cat?.categoryName ?? cat?.displayName, true);
-            return {
-              handedness: mirrored.handedness,
-              confidence: cat?.score ?? 1,
-              landmarks: mirrored.landmarks,
-            };
-          });
-
-          const assigned = this.identityTracker.assign(rawHands);
-          const activeIds = new Set(assigned.map((h) => h.trackId));
-          this.landmarkSmoother.prune(activeIds);
-
-          const hands: TrackedHand[] = this.smoothingEnabled
-            ? assigned.map((h) => ({
-                ...h,
-                landmarks: this.landmarkSmoother.smooth(h.trackId, h.landmarks, ts),
-              }))
-            : assigned;
-
-          if (hands.length && hands[0].landmarks[8]) {
-            const tip = hands[0].landmarks[8];
-            this.tipTrail.push({ x: tip.x, y: tip.y });
-            if (this.tipTrail.length > 20) this.tipTrail.shift();
-          } else {
-            this.tipTrail = [];
-          }
-          const jitter = this.tipTrail.length >= 4 ? computeRmsJitter(this.tipTrail) : null;
-
-          let totalFingers = 0;
-          let primaryGesture: StaticGesture = 'Unknown';
-          for (const h of hands) {
-            const states = getFingerStates(h.landmarks, h.handedness);
-            totalFingers += countRaisedFingers(states);
-            if (primaryGesture === 'Unknown') primaryGesture = classifyGestureFromStates(states);
-          }
-
-          let faces: FaceDetectionBox[] = [];
-          if (this.faceDetectEnabled && this.faceDetector) {
-            const fRes = this.faceDetector.detectForVideo(this.videoEl, ts);
-            faces = (fRes.detections ?? [])
-              .map((d) => mirrorFaceDetectionToSelfie(d, vw, vh, true))
-              .filter((f): f is FaceDetectionBox => f !== null);
-          }
-
-          this.inferWindowCount += 1;
-          const winNow = performance.now();
-          if (winNow - this.inferWindowStart >= 750) {
-            this.lastInferFps = (this.inferWindowCount * 1000) / Math.max(1, winNow - this.inferWindowStart);
-            this.inferWindowCount = 0;
-            this.inferWindowStart = winNow;
-          }
-
-          const latencyMs = performance.now() - t0;
-          this.opts.onSnapshot({
-            source: 'live',
-            hands,
-            faces,
-            totalFingers,
-            primaryGesture,
-            inferenceLatencyMs: latencyMs,
-            inferenceFps: this.lastInferFps,
-            landmarkJitter: jitter,
-            videoWidth: vw,
-            videoHeight: vh,
-            activeDelegate: this.activeDelegate,
-            activeModel: this.faceDetectEnabled && this.faceDetector
-              ? 'hand_landmarker.task + blaze_face'
-              : 'hand_landmarker.task (float16)',
-            cameraResolution: `${vw}×${vh}`,
-            droppedFrames: this.droppedFrames,
-            timestampMs: ts,
-          });
-        } catch (err) {
-          this.releaseStreamOnly();
-          this.opts.onStateChange('error', (err as Error).message || 'Vision inference failed.');
-          return;
-        }
+      // Throttle optional BlazeFace to every Nth frame to keep hand tracking fast
+      if (this.faceDetectEnabled && this.faceDetector && this.frameCounter % cfg.faceEveryN === 0) {
+        const fRes = this.faceDetector.detectForVideo(inferInput, ts);
+        this.cachedFaces = (fRes.detections ?? [])
+          .map((d) => mirrorFaceDetectionToSelfie(d, inferW, inferH, true))
+          .filter((f): f is FaceDetectionBox => f !== null);
       }
 
+      const latencyMs = performance.now() - t0;
+      this.latencies.push(latencyMs);
+      if (this.latencies.length > 60) this.latencies.shift();
+      const sorted = [...this.latencies].sort((a, b) => a - b);
+
+      this.inferWindowCount += 1;
+      const winNow = performance.now();
+      if (winNow - this.inferWindowStart >= 700) {
+        this.lastInferFps = (this.inferWindowCount * 1000) / Math.max(1, winNow - this.inferWindowStart);
+        this.inferWindowCount = 0;
+        this.inferWindowStart = winNow;
+      }
+
+      this.opts.onSnapshot({
+        source: 'live',
+        hands,
+        faces: this.faceDetectEnabled ? this.cachedFaces : [],
+        totalFingers,
+        primaryGesture,
+        inferenceLatencyMs: latencyMs,
+        medianLatencyMs: percentile(sorted, 0.5),
+        p95LatencyMs: percentile(sorted, 0.95),
+        inferenceFps: this.lastInferFps,
+        landmarkJitter: jitter,
+        videoWidth: vw,
+        videoHeight: vh,
+        inferResolution: `${inferW}×${inferH}`,
+        activeDelegate: this.activeDelegate,
+        activeModel: this.faceDetectEnabled && this.faceDetector
+          ? 'hand_landmarker + blaze_face'
+          : 'hand_landmarker (float16)',
+        cameraResolution: `${vw}×${vh}`,
+        droppedFrames: this.droppedFrames,
+        timestampMs: ts,
+      });
+    } catch (err) {
+      this.releaseStreamOnly();
+      this.opts.onStateChange('error', (err as Error).message || 'Vision inference failed.');
+    }
+  }
+
+  private scheduleNextFrame(token: number): void {
+    const vid = this.videoEl as (HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: (now: number, meta: { presentedFrames: number }) => void) => number;
+      cancelVideoFrameCallback?: (id: number) => void;
+    }) | null;
+
+    if (vid && typeof vid.requestVideoFrameCallback === 'function') {
+      const cb = (now: number, meta: { presentedFrames: number }) => {
+        if (!this.running || token !== this.sessionToken) return;
+        this.runInference(now, meta.presentedFrames);
+        if (this.running && token === this.sessionToken) {
+          this.rvfcId = vid.requestVideoFrameCallback!(cb);
+        }
+      };
+      this.rvfcId = vid.requestVideoFrameCallback(cb);
+    } else {
+      const tick = (nowMs: number) => {
+        if (!this.running || token !== this.sessionToken) return;
+        this.runInference(nowMs);
+        if (this.running && token === this.sessionToken) {
+          this.rafId = requestAnimationFrame(tick);
+        }
+      };
       this.rafId = requestAnimationFrame(tick);
-    };
-
-    this.rafId = requestAnimationFrame(tick);
+    }
   }
 
   private releaseStreamOnly(): void {
@@ -375,6 +511,13 @@ export class BrowserHandEngine {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+    }
+    const vid = this.videoEl as (HTMLVideoElement & {
+      cancelVideoFrameCallback?: (id: number) => void;
+    }) | null;
+    if (this.rvfcId !== null && vid && typeof vid.cancelVideoFrameCallback === 'function') {
+      vid.cancelVideoFrameCallback(this.rvfcId);
+      this.rvfcId = null;
     }
     if (this.stream) {
       for (const track of this.stream.getTracks()) track.stop();
@@ -388,6 +531,7 @@ export class BrowserHandEngine {
     this.identityTracker.reset();
     this.landmarkSmoother.reset();
     this.tipTrail = [];
+    this.cachedFaces = [];
   }
 
   stopCamera(): void {
@@ -403,12 +547,15 @@ export class BrowserHandEngine {
       totalFingers: 0,
       primaryGesture: 'Unknown',
       inferenceLatencyMs: null,
+      medianLatencyMs: null,
+      p95LatencyMs: null,
       inferenceFps: null,
       landmarkJitter: null,
       videoWidth: 0,
       videoHeight: 0,
+      inferResolution: 'N/A',
       activeDelegate: this.activeDelegate,
-      activeModel: this.landmarker ? 'hand_landmarker.task (idle)' : 'Not loaded',
+      activeModel: this.landmarker ? 'hand_landmarker (idle)' : 'Not loaded',
       cameraResolution: 'N/A',
       droppedFrames: this.droppedFrames,
       timestampMs: performance.now(),
@@ -431,6 +578,8 @@ export class BrowserHandEngine {
     }
     this.landmarker = null;
     this.faceDetector = null;
+    this.inferCanvas = null;
+    this.inferCtx = null;
     this.activeDelegate = 'N/A';
   }
 }

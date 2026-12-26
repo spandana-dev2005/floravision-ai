@@ -10,7 +10,7 @@ import {
   type SafeActionId,
 } from '../interaction/ruleEngine';
 import { clearAllLocalData, idbGet, idbSet } from '../storage/localDb';
-import type { FaceDetectionBox } from '../vision/browserHandEngine';
+import type { FaceDetectionBox, PerformancePreset } from '../vision/browserHandEngine';
 import type { CameraLifecycleState } from '../vision/cameraState';
 
 export type AppRoute = 'landing' | 'studio';
@@ -64,6 +64,9 @@ export interface DeveloperMetrics {
   lastTemporalGesture: string | null;
   trackIds: number[];
   inferenceLatencyMs: number | null;
+  medianLatencyMs: number | null;
+  p95LatencyMs: number | null;
+  inferResolution: string;
   inferenceFps: number | null;
   renderLatencyMs: number | null;
   fps: number | null;
@@ -112,6 +115,8 @@ interface FloraStoreState {
 
   smoothingEnabled: boolean;
   relaxedThumbMode: boolean;
+  performancePreset: PerformancePreset;
+  gestureControlArmed: boolean;
   automationArmed: boolean;
   calibration: CalibrationProfile;
   recordings: LandmarkRecording[];
@@ -148,6 +153,8 @@ interface FloraStoreState {
   setVideoDims: (w: number, h: number) => void;
   setSmoothingEnabled: (enabled: boolean) => void;
   setRelaxedThumbMode: (enabled: boolean) => void;
+  setPerformancePreset: (preset: PerformancePreset) => void;
+  setGestureControlArmed: (armed: boolean) => void;
   setAutomationArmed: (armed: boolean) => void;
   setCalibration: (profile: CalibrationProfile) => void;
   saveRecording: (rec: LandmarkRecording) => void;
@@ -198,6 +205,9 @@ const DEFAULT_METRICS: DeveloperMetrics = {
   lastTemporalGesture: null,
   trackIds: [],
   inferenceLatencyMs: null,
+  medianLatencyMs: null,
+  p95LatencyMs: null,
+  inferResolution: 'N/A',
   inferenceFps: null,
   renderLatencyMs: null,
   fps: null,
@@ -223,6 +233,8 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
 
   smoothingEnabled: true,
   relaxedThumbMode: true,
+  performancePreset: 'balanced',
+  gestureControlArmed: false,
   automationArmed: false,
   calibration: DEFAULT_CALIBRATION,
   recordings: [],
@@ -264,6 +276,8 @@ export const useFloraStore = create<FloraStoreState>((set, get) => ({
   setVideoDims: (w, h) => set({ videoDims: { w: Math.max(1, w), h: Math.max(1, h) } }),
   setSmoothingEnabled: (smoothingEnabled) => set({ smoothingEnabled }),
   setRelaxedThumbMode: (relaxedThumbMode) => set({ relaxedThumbMode }),
+  setPerformancePreset: (performancePreset) => set({ performancePreset }),
+  setGestureControlArmed: (gestureControlArmed) => set({ gestureControlArmed }),
   setAutomationArmed: (automationArmed) => set({ automationArmed }),
   setCalibration: (calibration) => {
     set({ calibration });

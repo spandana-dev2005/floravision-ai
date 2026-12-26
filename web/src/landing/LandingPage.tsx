@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   Activity,
   ArrowRight,
@@ -17,158 +19,95 @@ import sharedFixtures from '@shared/test-fixtures/landmark-fixtures.json';
 import { useFloraStore, type StudioModuleId } from '../app/store';
 import { classifyGesture, GESTURE_EMOJIS, type Handedness, type LandmarkPoint } from '../gestures/types';
 
-const BONES: Array<[number, number]> = [
-  [0, 1], [0, 5], [5, 9], [9, 13], [13, 17], [0, 17],
-  [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [7, 8],
-  [9, 10], [10, 11], [11, 12], [13, 14], [14, 15], [15, 16],
-  [17, 18], [18, 19], [19, 20],
-];
-const TIPS = new Set([4, 8, 12, 16, 20]);
+const HeroHandScene = lazy(() =>
+  import('./HeroHandScene').then((m) => ({ default: m.HeroHandScene })),
+);
 
-/** Lightweight, WebGL-free animated 21-landmark hand constellation hero visual. */
-function HandConstellationCanvas({
-  fixtureIdx,
-  paused,
-}: {
-  fixtureIdx: number;
-  paused: boolean;
-}) {
+gsap.registerPlugin(ScrollTrigger);
+
+/** Animated Air Canvas showcase (Chapter 3) — real neon/rainbow/floral curves. */
+function AnimatedCanvasPreview({ paused }: { paused: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const idxRef = useRef(fixtureIdx);
-  idxRef.current = fixtureIdx;
-
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     let raf = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-      canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    const particles = Array.from({ length: 42 }).map((_, i) => ({
-      a: i * 1.618 * Math.PI,
-      r: 0.16 + (i % 7) * 0.055,
-      s: 0.18 + (i % 5) * 0.05,
-      col: i % 3 === 0 ? '#22d3ee' : i % 3 === 1 ? '#8b5cf6' : '#c4b5fd',
-    }));
-
-    const draw = (nowMs: number) => {
-      if (canvas.width < 16 || canvas.height < 16) resize();
+    const draw = (now: number) => {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         const w = canvas.width;
         const h = canvas.height;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const t = paused ? 0 : nowMs / 1000;
+        const t = paused ? 2.4 : now / 1000;
         ctx.clearRect(0, 0, w, h);
-
-        // Soft midnight radial aura positioned right-of-center behind hand constellation
-        const cx = w * 0.72 + pointerRef.current.x * 18 * dpr;
-        const cy = h * 0.52 + pointerRef.current.y * 14 * dpr;
-        const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.52);
-        bgGrad.addColorStop(0, 'rgba(139, 92, 246, 0.24)');
-        bgGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.08)');
-        bgGrad.addColorStop(1, 'rgba(7, 12, 24, 0)');
-        ctx.fillStyle = bgGrad;
+        ctx.fillStyle = '#070b15';
         ctx.fillRect(0, 0, w, h);
 
-        // Flowing vector particles & subtle floral arcs
-        for (const p of particles) {
-          const ang = p.a + t * p.s;
-          const rad = p.r * Math.min(w, h) * 0.72;
-          const px = cx + Math.cos(ang) * rad;
-          const py = cy + Math.sin(ang * 0.9) * rad * 0.85;
-          ctx.fillStyle = p.col;
-          ctx.globalAlpha = 0.35 + Math.sin(t * 2 + p.a) * 0.22;
+        // Animated rainbow/neon sine ribbon (keeps rich sweep visible throughout loop)
+        const prog = paused ? 0.92 : 0.64 + 0.36 * ((Math.sin(t * 0.9) + 1) / 2);
+        const steps = 68;
+        for (let i = 1; i < steps; i++) {
+          const f0 = (i - 1) / steps;
+          const f1 = i / steps;
+          if (f1 > prog) break;
+          const x0 = 40 + f0 * (w - 80);
+          const y0 = h * 0.5 + Math.sin(f0 * Math.PI * 3 + t * 0.8) * (h * 0.26);
+          const x1 = 40 + f1 * (w - 80);
+          const y1 = h * 0.5 + Math.sin(f1 * Math.PI * 3 + t * 0.8) * (h * 0.26);
+          ctx.save();
+          const hue = (190 + f1 * 150) % 360;
+          ctx.strokeStyle = `hsl(${hue}, 86%, 62%)`;
+          ctx.shadowColor = ctx.strokeStyle;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = 5.5;
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.arc(px, py, 2.2 * dpr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        // Subtle animated 21-point hand skeleton from shared fixtures
-        const fixture = sharedFixtures.cases[idxRef.current] ?? sharedFixtures.cases[1];
-        const lms = fixture.landmarks as LandmarkPoint[];
-        const scale = Math.min(w, h) * 0.62;
-        const ox = cx - scale * 0.5;
-        const oy = cy - scale * 0.52 + Math.sin(t * 1.1) * 7 * dpr;
-
-        ctx.strokeStyle = 'rgba(139, 92, 246, 0.72)';
-        ctx.lineWidth = 2.4 * dpr;
-        ctx.lineCap = 'round';
-        for (const [a, b] of BONES) {
-          ctx.beginPath();
-          ctx.moveTo(ox + lms[a].x * scale, oy + lms[a].y * scale);
-          ctx.lineTo(ox + lms[b].x * scale, oy + lms[b].y * scale);
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
           ctx.stroke();
+          ctx.restore();
         }
-
-        // Glow fingertips with delicate floral ring motif
-        lms.forEach((p, idx) => {
-          const px = ox + p.x * scale;
-          const py = oy + p.y * scale;
-          if (TIPS.has(idx)) {
-            const g = ctx.createRadialGradient(px, py, 2, px, py, 20 * dpr);
-            g.addColorStop(0, 'rgba(34, 211, 238, 0.75)');
-            g.addColorStop(1, 'rgba(34, 211, 238, 0)');
-            ctx.fillStyle = g;
+        // Subtle floral stamps at uniform spacing along path
+        for (let f = 0.08; f <= prog; f += 0.14) {
+          const x = 40 + f * (w - 80);
+          const y = h * 0.5 + Math.sin(f * Math.PI * 3 + t * 0.8) * (h * 0.26);
+          ctx.fillStyle = '#f472b6';
+          for (let p = 0; p < 6; p++) {
+            const a = (p * Math.PI) / 3 + t * 0.4;
             ctx.beginPath();
-            ctx.arc(px, py, 20 * dpr, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#22d3ee';
-            ctx.beginPath();
-            ctx.arc(px, py, 5 * dpr, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.arc(px, py, 3 * dpr, 0, Math.PI * 2);
+            ctx.arc(x + Math.cos(a) * 8, y + Math.sin(a) * 8, 4.2, 0, Math.PI * 2);
             ctx.fill();
           }
-        });
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       raf = requestAnimationFrame(draw);
     };
-
-    const onMove = (e: PointerEvent) => {
-      pointerRef.current = {
-        x: (e.clientX / window.innerWidth) * 2 - 1,
-        y: (e.clientY / window.innerHeight) * 2 - 1,
-      };
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
     draw(performance.now());
     raf = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      window.removeEventListener('pointermove', onMove);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [paused]);
 
   return (
     <canvas
       ref={ref}
-      aria-hidden="true"
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+      width={680}
+      height={240}
+      aria-label="Animated Air Canvas brush demonstration"
+      style={{ width: '100%', height: 'auto', borderRadius: 12, border: '1px solid var(--fv-border-strong)', display: 'block' }}
     />
   );
 }
 
 const MODULES: Array<{ id: StudioModuleId; icon: typeof Activity; title: string; desc: string }> = [
-  { id: 'vision', icon: Activity, title: 'Vision Studio', desc: 'Mirrored 21-point hand tracking, handedness-corrected L/R IDs, 0–10 fingers, face detection, One Euro jitter readout, calibration & opt-in recorder.' },
-  { id: 'control', icon: Hand, title: 'Gesture Control', desc: 'Touchless pointer sandbox, pinch drag/release, Swipe Left/Right slide deck navigation, plus desktop-exclusive Virtual Mouse safety docs.' },
-  { id: 'creative', icon: Paintbrush, title: 'Creative Studio', desc: 'Full-viewport Air Canvas with Classic, Neon, Floral, Particle & Rainbow brushes, arc-length spacing, 2-frame debounce, undo/redo & PNG export.' },
-  { id: 'ar', icon: Sparkles, title: 'AR Experiences', desc: 'Creative applications of the gesture engine: Flower Fingers, tilt-aligned Floral Crown, Butterflies, Companions & optional 3D Garden.' },
-  { id: 'automation', icon: Workflow, title: 'Automation Lab', desc: 'Disarmed-by-default WHEN → DO rule engine supporting static poses, Pinch, temporal Swipes, conflict checks & JSON schema validation.' },
-  { id: 'intelligence', icon: Cpu, title: 'Intelligence Lab', desc: 'Personalized static pose learning comparing k-NN (k=3) vs Nearest-Centroid with negative evaluation, unknown rejection & sequence replay.' },
+  { id: 'vision', icon: Activity, title: 'Vision Studio', desc: '384–768px downscaled inference, L/R IDs, 3D thumb consensus, p50/p95 latency & opt-in recorder.' },
+  { id: 'control', icon: Hand, title: 'Gesture Control', desc: 'Swipe presentation deck, spatial card pinch-drag, live pointer telemetry & desktop Virtual Mouse docs.' },
+  { id: 'creative', icon: Paintbrush, title: 'Creative Studio', desc: 'Air Canvas with DRAWING/HOVER/LOST banners, opacity slider, brush preview & PNG export.' },
+  { id: 'ar', icon: Sparkles, title: 'AR Experiences', desc: 'Flower Fingers, EMA-smoothed Floral Crown, Butterflies, Companions & optional 3D Garden.' },
+  { id: 'automation', icon: Workflow, title: 'Automation Lab', desc: 'Disarmed-by-default WHEN → DO workflows with release-gated events & JSON schema checks.' },
+  { id: 'intelligence', icon: Cpu, title: 'Intelligence Lab', desc: 'Guided 8-step trainer comparing k-NN (k=3) vs Nearest-Centroid with negative evaluation.' },
 ];
 
 export function LandingPage() {
@@ -176,8 +115,12 @@ export function LandingPage() {
   const setActiveModule = useFloraStore((s) => s.setActiveModule);
   const motionPaused = useFloraStore((s) => s.motionPaused);
   const setMotionPaused = useFloraStore((s) => s.setMotionPaused);
-  const [demoIdx, setDemoIdx] = useState(1); // Open Palm
+  const [demoIdx, setDemoIdx] = useState(1);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef(0);
+  const pointerRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -186,6 +129,36 @@ export function LandingPage() {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const st = ScrollTrigger.create({
+      trigger: el,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 0.25,
+      onUpdate: (self) => {
+        scrollRef.current = self.progress;
+      },
+    });
+    let ctx: gsap.Context | undefined;
+    if (!isReducedMotion && !motionPaused) {
+      ctx = gsap.context(() => {
+        gsap.from('.fv-hero-enter', {
+          y: 16,
+          duration: 0.65,
+          stagger: 0.06,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        });
+      }, el);
+    }
+    return () => {
+      st.kill();
+      ctx?.revert();
+    };
+  }, [isReducedMotion, motionPaused]);
 
   const launch = (mod: StudioModuleId = 'vision') => {
     setActiveModule(mod);
@@ -198,10 +171,20 @@ export function LandingPage() {
     activeFixture.landmarks as LandmarkPoint[],
     activeFixture.handedness as Handedness,
   );
+  const paused = motionPaused || isReducedMotion;
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--fv-bg)', color: 'var(--fv-text)' }}>
-      {/* Compact Header */}
+    <div
+      ref={rootRef}
+      style={{ minHeight: '100vh', background: 'var(--fv-bg)', color: 'var(--fv-text)' }}
+      onPointerMove={(e) => {
+        pointerRef.current = {
+          x: (e.clientX / window.innerWidth) * 2 - 1,
+          y: (e.clientY / window.innerHeight) * 2 - 1,
+        };
+      }}
+    >
+      {/* Compact Frosted Header */}
       <header
         style={{
           position: 'fixed',
@@ -214,19 +197,19 @@ export function LandingPage() {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0 clamp(16px, 4vw, 48px)',
-          background: 'rgba(7, 12, 24, 0.85)',
+          background: 'rgba(7, 12, 24, 0.82)',
           backdropFilter: 'blur(12px)',
           borderBottom: '1px solid var(--fv-border)',
         }}
       >
         <a href="#hero" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: 'var(--fv-text)', textDecoration: 'none' }}>
           <img src="./icons/floravision-logo.svg" alt="FloraVision AI" width="26" height="26" />
-          <span style={{ fontWeight: 700, fontSize: '1.02rem' }}>FloraVision AI</span>
+          <span style={{ fontWeight: 700, fontSize: '1rem' }}>FloraVision AI</span>
         </a>
         <nav aria-label="Primary" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <a href="#demo" className="fv-btn fv-btn-ghost">Demo</a>
-          <a href="#capabilities" className="fv-btn fv-btn-ghost">Modules</a>
-          <a href="#architecture" className="fv-btn fv-btn-ghost">Architecture</a>
+          <a href="#chapter-1" className="fv-btn fv-btn-ghost">Pipeline</a>
+          <a href="#chapter-3" className="fv-btn fv-btn-ghost">Create</a>
+          <a href="#chapter-6" className="fv-btn fv-btn-ghost">Architecture</a>
           <button
             type="button"
             className="fv-btn fv-btn-outline"
@@ -243,52 +226,56 @@ export function LandingPage() {
       </header>
 
       <main id="main-content">
-        {/* 1. HERO */}
+        {/* HERO — The Awakening (Articulated 3D Landmark Hand + Fingertip Blossoms) */}
         <section
           id="hero"
           style={{
             position: 'relative',
-            minHeight: '92vh',
+            minHeight: '100vh',
             display: 'flex',
             alignItems: 'center',
             padding: '88px clamp(18px, 4vw, 56px) 56px',
             overflow: 'hidden',
           }}
         >
-          <HandConstellationCanvas fixtureIdx={demoIdx} paused={motionPaused || isReducedMotion} />
-          <div style={{ position: 'relative', zIndex: 2, maxWidth: 640 }}>
-            <span className="fv-kicker">Intelligent Touchless Interaction Platform</span>
-            <h1 style={{ fontSize: 'clamp(2.5rem, 5.4vw, 4.25rem)', fontWeight: 800, marginBottom: 18 }}>
+          <Suspense fallback={null}>
+            <HeroHandScene scrollRef={scrollRef} pointerRef={pointerRef} paused={paused} />
+          </Suspense>
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(7,12,24,0.88) 0%, rgba(7,12,24,0.48) 44%, rgba(7,12,24,0) 72%)', pointerEvents: 'none' }} />
+
+          <div style={{ position: 'relative', zIndex: 2, maxWidth: 590 }}>
+            <span className="fv-kicker fv-hero-enter">FloraVision AI 5.1 • Signature Edition</span>
+            <h1 className="fv-hero-enter" style={{ fontSize: 'clamp(2.4rem, 4.9vw, 3.9rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.07, marginBottom: 18 }}>
               Control the digital world. Without touching it.
             </h1>
-            <p style={{ fontSize: 'clamp(1rem, 1.5vw, 1.15rem)', color: 'var(--fv-text-secondary)', marginBottom: 28, maxWidth: 560, lineHeight: 1.6 }}>
-              Real-time computer vision, intelligent gesture recognition and creative interaction — processed directly on your device with zero cloud uploads.
+            <p className="fv-hero-enter" style={{ fontSize: 'clamp(1rem, 1.4vw, 1.14rem)', color: 'var(--fv-text-secondary)', marginBottom: 26, maxWidth: 520, lineHeight: 1.6 }}>
+              Real-time computer vision, intelligent gesture recognition and creative interaction — processed directly on your device.
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
+            <div className="fv-hero-enter" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
               <button type="button" className="fv-btn fv-btn-cyan" style={{ minBlockSize: 42, padding: '0 22px', fontSize: '0.94rem' }} onClick={() => launch('vision')}>
                 Launch Studio <ArrowRight size={16} />
               </button>
-              <a href="#architecture" className="fv-btn fv-btn-outline" style={{ minBlockSize: 42, padding: '0 20px', fontSize: '0.92rem' }}>
+              <a href="#chapter-6" className="fv-btn fv-btn-outline" style={{ minBlockSize: 42, padding: '0 20px', fontSize: '0.92rem' }}>
                 Explore Technology
               </a>
             </div>
-            <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
-              <ShieldCheck size={15} color="#10b981" />
-              On-device MediaPipe Tasks inference • No login • Camera requested only inside Studio
+            <p style={{ fontSize: '0.8rem', color: 'var(--fv-text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <ShieldCheck size={14} color="#10b981" />
+              On-device inference • Zero frame uploads • Camera requested only inside Studio
             </p>
           </div>
         </section>
 
-        {/* 2. INTERACTIVE GESTURE DEMONSTRATION (Deterministic Fixture Playback) */}
-        <section id="demo" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
-          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 28, alignItems: 'center' }}>
+        {/* CHAPTER 1 — Motion becomes intelligence */}
+        <section id="chapter-1" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 26, alignItems: 'center' }}>
             <div>
-              <span className="fv-kicker">Interactive Demo • Shared Fixture Contract</span>
-              <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 12 }}>
-                Deterministic gesture classification — live in your browser.
+              <span className="fv-kicker">Chapter 01 • Motion Becomes Intelligence</span>
+              <h2 style={{ fontSize: 'clamp(1.7rem, 2.8vw, 2.3rem)', marginBottom: 12 }}>
+                From 21 raw landmarks to deterministic decisions.
               </h2>
-              <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 18 }}>
-                Click any normalized 21-point landmark fixture from <code>shared/test-fixtures/landmark-fixtures.json</code> to run the exact classifier shared semantically with Python Studio.
+              <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 16 }}>
+                Test any normalized fixture from <code>shared/test-fixtures/landmark-fixtures.json</code> directly against the exact classifier running inside Vision Studio.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {sharedFixtures.cases.map((c, idx) => (
@@ -296,7 +283,7 @@ export function LandingPage() {
                     key={c.name}
                     type="button"
                     className={`fv-btn ${demoIdx === idx ? 'fv-btn-primary' : 'fv-btn-outline'}`}
-                    style={{ minBlockSize: 32, fontSize: '0.8rem' }}
+                    style={{ minBlockSize: 30, fontSize: '0.78rem' }}
                     onClick={() => setDemoIdx(idx)}
                   >
                     {GESTURE_EMOJIS[c.expectedGesture as keyof typeof GESTURE_EMOJIS]} {c.expectedGesture} ({c.handedness})
@@ -304,18 +291,17 @@ export function LandingPage() {
                 ))}
               </div>
             </div>
-
             <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span className="fv-badge fv-badge-violet">SYNTHETIC FIXTURE</span>
-                <span className="fv-mono" style={{ fontSize: '0.78rem', color: 'var(--fv-cyan)' }}>{activeFixture.name}</span>
+                <span className="fv-mono" style={{ fontSize: '0.76rem', color: 'var(--fv-cyan)' }}>{activeFixture.name}</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-                <span style={{ fontSize: '2.2rem' }}>{GESTURE_EMOJIS[classified]}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <span style={{ fontSize: '2.3rem' }}>{GESTURE_EMOJIS[classified]}</span>
                 <div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{classified}</div>
-                  <div className="fv-mono" style={{ fontSize: '0.76rem', color: 'var(--fv-text-muted)' }}>
-                    handedness={activeFixture.handedness} • landmarks=21 • expected={activeFixture.expectedGesture}
+                  <div className="fv-mono" style={{ fontSize: '0.74rem', color: 'var(--fv-text-muted)' }}>
+                    handedness={activeFixture.handedness} • 3D thumb angle consensus
                   </div>
                 </div>
               </div>
@@ -323,81 +309,126 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 3. CORE PRODUCT CAPABILITIES (6 Modules) */}
-        <section id="capabilities" className="fv-land-section">
+        {/* CHAPTER 2 — Control without touch (6 modules entry) */}
+        <section id="chapter-2" className="fv-land-section">
           <div className="fv-land-inner">
-            <span className="fv-kicker">Six Coherent Modules</span>
-            <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 24 }}>
-              Built as an interaction platform, not a gimmick.
+            <span className="fv-kicker">Chapter 02 • Control Without Touch</span>
+            <h2 style={{ fontSize: 'clamp(1.7rem, 2.8vw, 2.3rem)', marginBottom: 20 }}>
+              Six focused engineering workspaces.
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12 }}>
               {MODULES.map(({ id, icon: Icon, title, desc }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => launch(id)}
-                  className="fv-panel"
-                  style={{ padding: 20, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 8, alignContent: 'start' }}
-                >
-                  <Icon size={22} color="#22d3ee" />
-                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--fv-text)' }}>{title}</div>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-muted)', lineHeight: 1.5 }}>{desc}</p>
+                <button key={id} type="button" onClick={() => launch(id)} className="fv-panel" style={{ padding: 18, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 7, alignContent: 'start' }}>
+                  <Icon size={20} color="#22d3ee" />
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--fv-text)' }}>{title}</div>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-muted)' }}>{desc}</p>
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 4. ENGINEERING ARCHITECTURE */}
-        <section id="architecture" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
+        {/* CHAPTER 3 — Create without limits (Animated Air Canvas preview) */}
+        <section id="chapter-3" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 24, alignItems: 'center' }}>
+            <div>
+              <span className="fv-kicker">Chapter 03 • Create Without Limits</span>
+              <h2 style={{ fontSize: 'clamp(1.7rem, 2.8vw, 2.3rem)', marginBottom: 12 }}>
+                Neon trails, rainbow ribbons &amp; arc-length floral strokes.
+              </h2>
+              <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 18 }}>
+                Unambiguous Index-only drawing check with 2-frame debounce, adjustable webcam opacity, live state banners (<code>DRAWING</code> / <code>HOVERING</code> / <code>TRACKING LOST</code>), undo/redo, and transparent PNG export.
+              </p>
+              <button type="button" className="fv-btn fv-btn-primary" onClick={() => launch('creative')}>
+                Open Creative Studio <ArrowRight size={15} />
+              </button>
+            </div>
+            <AnimatedCanvasPreview paused={paused} />
+          </div>
+        </section>
+
+        {/* CHAPTER 4 & 5 — Nature meets tech + Adaptive Intelligence */}
+        <section className="fv-land-section">
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 18 }}>
+            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 10 }}>
+              <span className="fv-kicker" style={{ marginBottom: 0 }}>Chapter 04 • Technology Meets Nature</span>
+              <h3 style={{ fontSize: '1.25rem' }}>Creative AR Applications</h3>
+              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
+                Flower Fingers, EMA-smoothed tilt-aligned Floral Crown, particle butterflies, optional companions (Bloom, Sprout, Lumi, Nimbus), and an optional 3D Garden demo powered by the same gesture engine.
+              </p>
+              <button type="button" className="fv-btn fv-btn-outline" style={{ justifySelf: 'start' }} onClick={() => launch('ar')}>
+                Explore AR Experiences
+              </button>
+            </div>
+            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 10 }}>
+              <span className="fv-kicker" style={{ marginBottom: 0 }}>Chapter 05 • Intelligence That Adapts</span>
+              <h3 style={{ fontSize: '1.25rem' }}>Guided 8-Step Static Pose Training</h3>
+              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
+                Collect ≥ 10 varied positives plus competing negative samples. Compare transparent <strong>k-NN (k=3)</strong> vs <strong>Nearest-Centroid</strong> with temporal hold-out evaluation and strict unknown rejection — zero fabricated real-world accuracy.
+              </p>
+              <button type="button" className="fv-btn fv-btn-outline" style={{ justifySelf: 'start' }} onClick={() => launch('intelligence')}>
+                Open Intelligence Lab
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* CHAPTER 6 — Under the hood */}
+        <section id="chapter-6" className="fv-land-section" style={{ background: 'var(--fv-bg-elevated)' }}>
           <div className="fv-land-inner">
-            <span className="fv-kicker">Signal Processing Pipeline</span>
-            <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.35rem)', marginBottom: 20 }}>
-              Every stage engineered for real webcam behavior.
+            <span className="fv-kicker">Chapter 06 • Under the Hood</span>
+            <h2 style={{ fontSize: 'clamp(1.6rem, 2.6vw, 2.2rem)', marginBottom: 18 }}>
+              Decoupled capture, downscaled inference &amp; zero-render overlays.
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginBottom: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
               {[
-                ['1. Camera', 'Mirrored selfie frame + explicit dims'],
-                ['2. Handedness Fix', 'Swap L↔R on un-mirrored video'],
-                ['3. One Euro Filter', 'Adaptive jitter suppression'],
-                ['4. Calibration', 'Optional palm-scale thresholds'],
-                ['5. Temporal FSM', 'Swipes + enter/hold/exit hysteresis'],
-                ['6. Safe Dispatch', 'Release-gated, allowlisted actions'],
+                ['1. Camera', 'rVFC real frame-drop counting'],
+                ['2. Downscale', '384 / 512 / 768px offscreen infer'],
+                ['3. Mirror + L/R', 'Exact selfie handedness flip'],
+                ['4. One Euro', 'Adaptive jitter suppression'],
+                ['5. 3D Thumb', 'Angle + abduction consensus'],
+                ['6. Event FSM', 'Release-gated + Swipe velocity'],
+                ['7. Bus → UI', 'Ref canvas @ 60Hz, UI @ 5Hz'],
               ].map(([step, note]) => (
                 <div key={step} className="fv-panel" style={{ padding: 12 }}>
-                  <div className="fv-mono" style={{ fontSize: '0.74rem', color: 'var(--fv-cyan)', fontWeight: 700, marginBottom: 4 }}>{step}</div>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--fv-text-secondary)' }}>{note}</p>
+                  <div className="fv-mono" style={{ fontSize: '0.72rem', color: 'var(--fv-cyan)', fontWeight: 700, marginBottom: 3 }}>{step}</div>
+                  <p style={{ fontSize: '0.76rem', color: 'var(--fv-text-secondary)' }}>{note}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 5. PRIVACY, EDITIONS & GITHUB */}
+        {/* CHAPTER 7 & 8 — Privacy, Availability & Closing CTA */}
         <section className="fv-land-section">
-          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
-            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 8 }}>
-              <Lock size={20} color="#10b981" />
-              <h3 style={{ fontSize: '1.08rem' }}>Privacy-First On-Device</h3>
-              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
-                Zero frame uploads, zero accounts, zero tracking scripts. Opt-in landmark recordings store normalized coordinates only — never raw webcam video.
-              </p>
+          <div className="fv-land-inner" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18, marginBottom: 36 }}>
+            <div className="fv-panel" style={{ padding: 18, display: 'grid', gap: 6 }}>
+              <Lock size={18} color="#10b981" />
+              <h3 style={{ fontSize: '1.05rem' }}>100% Local &amp; Private</h3>
+              <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-secondary)' }}>No cloud APIs, no logins, no background telemetry, and coordinate-only opt-in recordings.</p>
             </div>
-            <div className="fv-panel" style={{ padding: 20, display: 'grid', gap: 8 }}>
-              <Laptop size={20} color="#c4b5fd" />
-              <h3 style={{ fontSize: '1.08rem' }}>Desktop + Web Editions</h3>
-              <p style={{ fontSize: '0.84rem', color: 'var(--fv-text-secondary)' }}>
-                <strong>Web Studio:</strong> React 19 + TypeScript + MediaPipe WASM + Three.js.<br />
-                <strong>Desktop Studio (Windows):</strong> Python + PySide6 + OpenCV + Safe Virtual Mouse (<code>.\launch_flora.bat</code>).
-              </p>
+            <div className="fv-panel" style={{ padding: 18, display: 'grid', gap: 6 }}>
+              <Laptop size={18} color="#c4b5fd" />
+              <h3 style={{ fontSize: '1.05rem' }}>Cross-Platform Editions</h3>
+              <p style={{ fontSize: '0.82rem', color: 'var(--fv-text-secondary)' }}>Web Studio (React + WASM + Three.js) &amp; Windows Desktop Studio (Python + PySide6 + Safe Virtual Mouse).</p>
             </div>
+          </div>
+
+          <div className="fv-panel" style={{ padding: '32px 24px', textAlign: 'center', background: 'linear-gradient(135deg, rgba(139,92,246,0.16), rgba(34,211,238,0.08))' }}>
+            <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', marginBottom: 10 }}>Ready to try FloraVision AI 5.1?</h2>
+            <p style={{ color: 'var(--fv-text-secondary)', marginBottom: 18 }}>
+              Explore immediately with zero webcam access, or enable your camera inside Studio.
+            </p>
+            <button type="button" className="fv-btn fv-btn-cyan" style={{ minBlockSize: 44, padding: '0 26px', fontSize: '0.96rem' }} onClick={() => launch('vision')}>
+              Launch Studio <ArrowRight size={17} />
+            </button>
           </div>
         </section>
       </main>
 
-      <footer style={{ borderTop: '1px solid var(--fv-border)', padding: '24px clamp(18px, 4vw, 56px)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: '0.8rem', color: 'var(--fv-text-muted)' }}>
-        <span>FloraVision AI 5.0 • Intelligent Touchless Interaction Platform</span>
-        <span>Cross-language contracts • Local inference • Open-source license pending owner decision</span>
+      <footer style={{ borderTop: '1px solid var(--fv-border)', padding: '20px clamp(18px, 4vw, 56px)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--fv-text-muted)' }}>
+        <span>FloraVision AI 5.1 • Signature Edition</span>
+        <span>All 3D hero loops dispose automatically when entering Studio</span>
       </footer>
     </div>
   );

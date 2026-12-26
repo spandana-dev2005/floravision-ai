@@ -1,22 +1,22 @@
-# FloraVision AI 5.0 — 10-Minute Manual Acceptance Checklist
+# FloraVision AI 5.1 — 10-Minute Manual Acceptance Checklist
 
-Use this guide with a **physical webcam** on your Windows laptop. Automated tests cannot verify real-world lighting, hardware camera drivers, or OS mouse safety.
+Use this guide with a **physical webcam** on your Windows laptop. Automated tests cannot verify real-world lighting, hardware camera drivers, live p50/p95 FPS, or OS mouse safety.
 
 ---
 
 ## Part A — FloraVision Web (`cd web && npm run dev`)
 
-1. [ ] **Start & Stop Camera:** Confirm landing page never prompts for webcam. Click **Launch Studio** → **Enable Camera**. Confirm badge changes cleanly (`Allow camera…` → `Loading vision model…` → `Camera Live`) and button switches to **Stop Camera**. Stop camera and verify webcam LED turns off.
-2. [ ] **Each Hand Independently:** Raise **right** hand facing camera (palm open) → verify label reads **`Right #1 • 5f Open Palm`** (NOT `Left`!). Repeat with **left** hand → **`Left #... • 5f Open Palm`**.
-3. [ ] **Both Hands Together:** Hold both hands up (3 + 4 fingers) → verify total reads **`7 Fingers • 2 Hands`** and swapping positions preserves `#trackId` badges.
-4. [ ] **Finger Counting (0 → 10):** Count 0, 1, 2, 3, 4, 5 on one hand, then 6–10 across two hands. Confirm landmarks sit **directly over your real knuckles and fingertips** even when resizing the browser window (`contain` alignment!).
-5. [ ] **Static Gestures:** Test `Fist`, `Open Palm`, `Peace Sign`, `Thumbs Up`, `One Finger`, `Rock Sign`. Toggle **Relaxed-thumb poses** ON/OFF if thumb triggers `"Unknown"`.
-6. [ ] **Temporal Swipes:** Move open hand briskly Left → Right and Right → Left across the camera. Verify badge briefly reports **`Swipe Right`** / **`Swipe Left`**. Verify holding a static pose never fires a swipe.
-7. [ ] **Air Canvas (`Creative Studio`):** Select **Gesture** mode + **Show Camera Backdrop**. Raise **only Index finger** to draw (try **Rock Sign** and **Peace Sign** — confirm they do NOT draw!). Drop hand out of frame and re-enter elsewhere — confirm NO stray connecting line bridges the gap. Export **Transparent PNG**.
-8. [ ] **AR Experiences (`Flower Fingers` / `Floral Crown`):** Test blossoms anchored directly on raised fingertips; switch to **Floral Crown**, tilt head left/right, confirm smooth alignment. Switch to **3D Garden (Demo)** and confirm it starts at `6 / 40 blooms` without auto-spawning.
-9. [ ] **Automation Lab:** Keep **Enable Live Rules** OFF first → wave Open Palm in **Vision Studio** → confirm Garden stays `6 / 40`. Now arm **Enable Live Rules**, open **Gesture Control**, swipe Right → confirm slide advances to `2 / 5`.
-10. [ ] **Module Switching Continuity:** While camera is live, switch **Vision Studio → Creative Studio → AR Experiences → Gesture Control → Vision Studio**. Confirm the webcam stays live with no blanking or duplicate stream LED flicker.
-11. [ ] **Exit Cleanup:** Click **Home** (or close tab) → confirm webcam LED turns off immediately.
+1. [ ] **Landing Hero & Disposal:** Confirm articulated 3D hand + 5 fingertip blossoms + butterflies animate smoothly with zero clipping, then click **Launch Studio** and confirm CPU usage drops / hero loops stop.
+2. [ ] **Start & Stop Camera:** Confirm landing page never prompts for webcam. Click **Enable Camera**. Confirm badge switches cleanly (`Allow camera…` → `Loading vision model…` → `Camera Live`) and button switches to **Stop Camera**. Stop camera and verify webcam LED turns off.
+3. [ ] **Live v5.1 Performance Telemetry (Record Before/After!):** Test all 3 **Performance Preset** options in **Vision Studio** (`Performance 384px`, `Balanced 512px`, `High Quality 768px`). Record actual **`p50 / p95 ms`**, **`Infer / Disp Hz`**, **`Delegate`**, and **`Cam Dropped`** (confirm `Cam Dropped` stays near `0`, NOT `366`!).
+4. [ ] **Each Hand + 3D Thumb Consensus:** Hold **right** hand open facing camera (`Right #1 • 5f Open Palm`), tilt slightly sideways, and show the back of your hand — confirm thumb counts accurately and Open Palm no longer falls back to `Unknown`. Repeat with **left** hand.
+5. [ ] **Both Hands Together:** Hold both hands up (3 + 4 fingers) → confirm **`7 Fingers • 2 Hands`** and stable `#trackId` tracking when hands swap positions.
+6. [ ] **Gesture Control (`Enable Touchless Control`):** Open **Gesture Control**, toggle **Enable Touchless Control** ON, swipe briskly Right → Left and Left → Right → confirm slides advance/retreat (`1 / 5` ↔ `2 / 5`). Pinch over a Spatial Pipeline card (`MediaPipe Tasks`, `One Euro Filter`, `Gesture FSM`) and drag smoothly.
+7. [ ] **Creative Studio (`Air Canvas`):** Switch to **Gesture** mode + adjust **Backdrop opacity** slider. Raise **only Index finger** → confirm banner switches to **`DRAWING ACTIVE`** (Rock/Peace stay **`HOVERING`**). Drop hand out of frame → confirm **`TRACKING LOST — Stroke lifted safely`** with zero stray connecting line. Draw quickly with **Mouse** → verify silky smooth curves, then export **Transparent PNG**.
+8. [ ] **AR Experiences:** Check **Flower Fingers** (5 distinct palm-scaled blossoms), **Floral Crown** (tilt head left/right for smooth alignment), and **3D Garden (Demo)** (starts at `6 / 40`, no auto-spawning).
+9. [ ] **Automation Lab:** Keep **Enable Live Rules** OFF while waving Open Palm in **Vision Studio** → confirm Garden stays `6 / 40`. Confirm JSON import validation rejects malformed payloads.
+10. [ ] **Intelligence Lab (8-Step Trainer):** Follow `1. Name → 2. Preview → 3. Live Positives (≥10) → 4. Live Competing (≥3) → 5. Train → 6. Evaluate → 7. Test Live → 8. Saved`. Verify honest `live` count & `Unknown` rejection on an unrelated pose.
+11. [ ] **Module Switching & Exit Cleanup:** Switch `Vision → Control → Creative → AR → Vision` while camera is live (no stream flicker). Click **Home** → webcam LED turns off immediately.
 
 ---
 
@@ -31,4 +31,4 @@ Use this guide with a **physical webcam** on your Windows laptop. Automated test
 ---
 
 ## Verdict Rule
-Mark **Ready for release** only after all 12 items pass on physical hardware. Until then, status remains **Ready for manual acceptance testing**.
+Mark **Ready for release** only after all 12 items pass on physical hardware and v5.1 live `p50 / p95 ms` numbers are recorded in `BENCHMARKS.md`. Until then, status remains **Ready for manual acceptance testing**.

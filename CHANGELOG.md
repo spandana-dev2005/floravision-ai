@@ -1,26 +1,28 @@
 # Changelog
 
-## v5.0.0 — Engineering Portfolio Transformation (2026-12-25)
+## v5.1.0 — Signature Edition (2026-12-26)
 
-### Root Cause Fixes (Web Computer Vision & Gesture Engine)
-- **Mirroring & Handedness Fix (`coordinateMapping.ts`):** Swaps `Left ↔ Right` alongside `x' = 1 - x` on un-mirrored MediaPipe `<video>` input so selfie geometry matches Python's `cv2.flip()` pipeline.
-- **Aspect-Ratio Alignment (`CameraAlignedStage.tsx`):** Replaced `object-fit: cover` drift with exact `computeContentRect(..., 'contain')` mapping across Vision Studio, Creative Studio, and AR Experiences.
-- **Unintended `40/40` Garden Auto-Spawning (`gestureEventEngine.ts`, `StudioShell.tsx`):** Added enter debounce, exit hysteresis, release-gated discrete triggers, default `automationArmed = false`, and module-scoped dispatch for garden actions.
-- **Jitter & Unintended Drawing (`oneEuroFilter.ts`, `types.ts`):** Added adaptive One Euro smoothing (`83.6%` stationary jitter suppression, `2×` faster step response vs EMA) and `isDrawingPose()` (Index alone, un-pinched, 2-frame debounce, hard tracking-loss break).
-- **Relaxed-Thumb Live Mode:** Optional toggle recovers relaxed-thumb `Peace Sign` / `One Finger` / `Rock Sign` while preserving strict shared fixture contracts.
+### Root Cause Fixes (Performance, Telemetry & Thumb Accuracy)
+- **Zero-Render Perception Bus (`perceptionBus.ts`, `StudioShell.tsx`):** Decoupled live frame publishing from React reconciliation (`CameraAlignedStage` draws smoothly independently; Zustand store telemetry throttles to `~5 Hz` / `200 ms`).
+- **Downscaled Offscreen Inference & Presets (`browserHandEngine.ts`):** Added `PERFORMANCE_PRESETS` (`Performance`: `384px`, `Balanced`: `512px`, `High Quality`: `768px`), offscreen `desynchronized` canvas feeding `detectForVideo()`, and throttled lazy BlazeFace detection.
+- **Real `rVFC` Dropped-Frame Counting & Latency Percentiles:** Fixed the misleading `droppedFrames = 366` counter using `requestVideoFrameCallback` `presentedFrames` deltas and added rolling 60-sample `medianLatencyMs` (`p50`) and `p95LatencyMs`.
+- **3D-Aware Thumb Consensus (`gestures/types.ts`):** Added `dist3D()`, `jointAngleDeg()`, and orientation-resilient `isThumbRaised()` (joint angles + palm-normalized abduction + lateral mirrored check + pinch guard `< 0.24` + consensus voting) to count extended thumbs reliably across rotated/foreshortened/dorsal Open Palm while keeping ambiguous poses `Unknown`.
 
-### Added — Gesture Intelligence Engine & 6-Module Dark Engineering Studio
-- **6 Modules:** **Vision Studio**, **Gesture Control** (pointer sandbox, Swipe Left/Right 5-slide deck, desktop-exclusive Virtual Mouse docs), **Creative Studio** (aligned Air Canvas), **AR Experiences** (effects + optional 3D Garden demo), **Automation Lab** (disarmed-by-default rules incl. temporal swipes + JSON schema I/O), and **Intelligence Lab** (**k-NN `k=3`** vs **Nearest-Centroid**, `≥10` samples, competing negatives, opt-in coordinate-only recordings).
-- **Temporal Recognition (`temporalRecognizer.ts`):** Palm-size-normalized trajectory detection for `Swipe Left`, `Swipe Right`, `Swipe Up`, `Swipe Down`, and quick `Pinch & Release`.
-- **Adaptive Calibration (`calibration.ts`) & Recorder (`landmarkRecorder.ts`):** Optional palm calibration and opt-in zero-image landmark recording/replay.
-- **Technical Landing Page:** Lightweight Canvas2D 21-landmark hand constellation hero (`34.53 kB` / `12.06 kB` gzip initial JS; removed GSAP from landing path) + interactive shared-fixture demo.
-- **Documentation & Benchmarks:** Added `BENCHMARKS.md` and `PRIVACY.md`; updated `README.md`, `ARCHITECTURE.md`, `DEMO_GUIDE.md`, `TEST_REPORT.md`, `CHANGELOG.md`.
-- **Tests:** Expanded Vitest from `15` to **`26/26`**, verified Playwright **`3/3`**, preserved Python desktop **`155/155`**, removed 7 superseded v4 web components, and captured 11 verified v5 screenshots.
+### Added & Refined
+- **Signature Cinematic 3D Hero (`HeroHandScene.tsx`, `LandingPage.tsx`):** Lazy-loaded R3F articulated 3D landmark hand (`8.94 kB` / `3.01 kB` gzip) with sculpted translucent beveled palm, glowing bone lattice, 5 curling fingers, camera-facing 6-petal fingertip blossoms with golden stamens, slender-bodied orbiting butterflies, instanced bokeh, GSAP ScrollTrigger scrub, Pause/Play, reduced-motion support, and full geometry disposal on unmount. Animated neon/rainbow floral ribbon in Chapter 3.
+- **Gesture Control:** Replaced `Node A/B/C` with 5-slide Touchless Presentation Deck, direct **Enable Touchless Control** toggle, and **Spatial Pipeline Arrangement** pinch-drag board (`MediaPipe Tasks`, `One Euro Filter`, `Gesture FSM`).
+- **Creative Studio:** Added **quadratic Bézier midpoint stroke smoothing**, live `DRAWING ACTIVE` / `HOVERING` / `TRACKING LOST` / `MOUSE MODE` banners, live brush preview pill, and camera backdrop opacity slider (`10%–90%`).
+- **AR Experiences:** Palm-scaled spacing (`0.165 × palmSizePx`) keeps all 5 fingertip blossoms distinct + contextual gesture hint.
+- **Intelligence Lab:** Guided **8-step static pose trainer** (`Name → Preview → Positives → Negatives → Train → Evaluate → Test Live → Saved`) with coherent post-train step tracking, live 21-point SVG hand preview, progress meters, and explicit `(synthetic fixtures)` accuracy labeling.
+- **Tests & Docs:** Added `thumbAndPerf.test.ts` (`31/31` Vitest), refreshed `3/3` Playwright E2E with 2-pass visual QA across 10 `*-v51-*.png` captures, preserved Python desktop `155/155`, removed stale `*-v5-*.png` root captures, and updated all docs with honest `86 / 100` scorecard.
 
-## v4.0.0 — Experience Redesign (branch `floravision-4`)
-- Camera-first dark/light redesign, 8-state `cameraState.ts`, persistent `<video>` stream element, radial 3D flower fixes, lazy BlazeFace model, onboarding dialog.
+## v5.0.0 — Engineering Portfolio Transformation (branch `floravision-5` `7a7eba6`)
+- Mirrored `L↔R` handedness fix, `contain` stage mapping, disarmed release-gated FSM (40/40 fix), One Euro smoothing (`-83.6%` jitter, `2×` faster step response), temporal swipes, `k-NN (k=3)` vs Nearest-Centroid, 6-module dark shell.
 
-## v3.0.0 — Beyond Touch (branch `floravision-3`)
+## v4.0.0 — Experience Redesign (branch `floravision-4` `c864b52`)
+- Camera-first redesign, 8-state `cameraState.ts`, persistent `<video>` stream, lazy BlazeFace.
+
+## v3.0.0 — Beyond Touch (branch `floravision-3` `01af5fa`)
 - Initial `shared/` contracts, `web/` React/R3F/GSAP/MediaPipe app, CI/deploy configs.
 
 ## v0.2.0 — Desktop Integration & Optimization (`master` `db967d0`)

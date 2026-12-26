@@ -1,5 +1,5 @@
 :root {
-  /* FloraVision AI 5.0 — Midnight Navy & Charcoal Engineering Studio */
+  /* FloraVision AI 5.1 — Midnight Navy & Charcoal Engineering Studio */
   --fv-bg: #070c18;
   --fv-bg-elevated: #0e1628;
   --fv-surface: #131c31;
@@ -430,6 +430,13 @@ button, input, select, textarea {
   touch-action: none;
 }
 
+.fv-trainer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  gap: 12px;
+  align-items: start;
+}
+
 /* Live Indicator Dot */
 .fv-live-dot {
   width: 7px;
@@ -497,6 +504,13 @@ button, input, select, textarea {
     width: auto;
     white-space: nowrap;
     padding: 7px 10px;
+  }
+  .fv-sidebar button[aria-label='Collapse sidebar'],
+  .fv-sidebar button[aria-label='Expand sidebar'] {
+    display: none;
+  }
+  .fv-trainer-grid {
+    grid-template-columns: 1fr;
   }
   .fv-topbar {
     height: auto;

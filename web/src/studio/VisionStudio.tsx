@@ -25,6 +25,8 @@ import {
 } from '../gestures/types';
 import { getCameraUiMeta } from '../vision/cameraState';
 import { mapNormToStage } from '../vision/coordinateMapping';
+import { perceptionBus } from '../vision/perceptionBus';
+import { PERFORMANCE_PRESETS, type PerformancePreset } from '../vision/browserHandEngine';
 
 const HAND_BONES: Array<[number, number]> = [
   [0, 1], [0, 5], [5, 9], [9, 13], [13, 17], [0, 17],
@@ -58,6 +60,8 @@ export function VisionStudio({
   const setShowLandmarkOverlay = useFloraStore((s) => s.setShowLandmarkOverlay);
   const smoothingEnabled = useFloraStore((s) => s.smoothingEnabled);
   const setSmoothingEnabled = useFloraStore((s) => s.setSmoothingEnabled);
+  const performancePreset = useFloraStore((s) => s.performancePreset);
+  const setPerformancePreset = useFloraStore((s) => s.setPerformancePreset);
   const relaxedThumbMode = useFloraStore((s) => s.relaxedThumbMode);
   const setRelaxedThumbMode = useFloraStore((s) => s.setRelaxedThumbMode);
   const calibration = useFloraStore((s) => s.calibration);
@@ -115,9 +119,14 @@ export function VisionStudio({
         ctx.restore();
       }
 
+      // Read directly from zero-render perceptionBus for smooth display refresh
+      const live = perceptionBus.get();
+      const activeHands = live.source !== 'none' ? live.hands : handsRef.current;
+      const activeFaces = live.source !== 'none' ? live.faces : facesRef.current;
+
       // Draw Face bounding boxes + 6 BlazeFace keypoints
       if (faceTrackingOn) {
-        for (const f of facesRef.current) {
+        for (const f of activeFaces) {
           const tl = mapNormToStage(f.xMin, f.yMin, rect);
           const fw = f.width * rect.width;
           const fh = f.height * rect.height;
@@ -143,7 +152,7 @@ export function VisionStudio({
 
       if (!showLandmarkOverlay) return;
 
-      for (const hand of handsRef.current) {
+      for (const hand of activeHands) {
         const lms = hand.landmarks;
         if (lms.length < 21) continue;
 
@@ -305,27 +314,33 @@ export function VisionStudio({
           </h3>
           <div className="fv-metric-grid">
             <div className="fv-metric-cell">
-              <div className="fv-metric-label">Resolution</div>
-              <div className="fv-metric-value">{meta.isLive ? metrics.cameraResolution : 'N/A'}</div>
+              <div className="fv-metric-label">Infer / Cam</div>
+              <div className="fv-metric-value">{meta.isLive ? `${metrics.inferResolution}` : 'N/A'}</div>
             </div>
             <div className="fv-metric-cell">
-              <div className="fv-metric-label">Infer Latency</div>
-              <div className="fv-metric-value">{meta.isLive && metrics.inferenceLatencyMs !== null ? `${metrics.inferenceLatencyMs.toFixed(1)} ms` : 'N/A'}</div>
+              <div className="fv-metric-label">Delegate</div>
+              <div className="fv-metric-value">{meta.isLive ? metrics.activeDelegate : 'N/A'}</div>
             </div>
             <div className="fv-metric-cell">
-              <div className="fv-metric-label">Inference FPS</div>
-              <div className="fv-metric-value">{meta.isLive && metrics.inferenceFps !== null ? metrics.inferenceFps.toFixed(1) : 'N/A'}</div>
+              <div className="fv-metric-label">p50 / p95 ms</div>
+              <div className="fv-metric-value">
+                {meta.isLive && metrics.medianLatencyMs !== null
+                  ? `${metrics.medianLatencyMs.toFixed(0)} / ${(metrics.p95LatencyMs ?? metrics.medianLatencyMs).toFixed(0)}`
+                  : 'N/A'}
+              </div>
             </div>
             <div className="fv-metric-cell">
-              <div className="fv-metric-label">Display FPS</div>
-              <div className="fv-metric-value">{metrics.fps !== null ? metrics.fps.toFixed(1) : 'N/A'}</div>
+              <div className="fv-metric-label">Infer / Disp Hz</div>
+              <div className="fv-metric-value">
+                {meta.isLive && metrics.inferenceFps !== null ? metrics.inferenceFps.toFixed(0) : 'N/A'} / {metrics.fps !== null ? metrics.fps.toFixed(0) : 'N/A'}
+              </div>
             </div>
             <div className="fv-metric-cell">
               <div className="fv-metric-label">RMS Jitter</div>
               <div className="fv-metric-value">{meta.isLive && metrics.landmarkJitter !== null ? metrics.landmarkJitter.toFixed(4) : 'N/A'}</div>
             </div>
             <div className="fv-metric-cell">
-              <div className="fv-metric-label">Dropped</div>
+              <div className="fv-metric-label">Cam Dropped</div>
               <div className="fv-metric-value">{meta.isLive ? String(metrics.droppedFrames) : '0'}</div>
             </div>
           </div>
@@ -356,6 +371,22 @@ export function VisionStudio({
           <h3 style={{ fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--fv-text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Sliders size={13} /> Pipeline Options
           </h3>
+          <label style={{ display: 'grid', gap: 4, fontSize: '0.76rem' }}>
+            Performance Preset
+            <select
+              aria-label="Performance preset"
+              className="fv-select"
+              style={{ fontSize: '0.78rem' }}
+              value={performancePreset}
+              onChange={(e) => setPerformancePreset(e.target.value as PerformancePreset)}
+            >
+              {(Object.keys(PERFORMANCE_PRESETS) as PerformancePreset[]).map((k) => (
+                <option key={k} value={k}>
+                  {PERFORMANCE_PRESETS[k].label} ({PERFORMANCE_PRESETS[k].inferW}px infer)
+                </option>
+              ))}
+            </select>
+          </label>
           <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', cursor: 'pointer' }}>
             <span>One Euro smoothing</span>
             <input type="checkbox" checked={smoothingEnabled} onChange={(e) => setSmoothingEnabled(e.target.checked)} />

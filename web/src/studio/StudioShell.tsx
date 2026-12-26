@@ -20,6 +20,7 @@ import { GestureEventEngine } from '../gestures/gestureEventEngine';
 import { classifyGesture, type Handedness, type LandmarkPoint } from '../gestures/types';
 import { RuleCooldownTracker } from '../interaction/ruleEngine';
 import { BrowserHandEngine } from '../vision/browserHandEngine';
+import { perceptionBus } from '../vision/perceptionBus';
 import { getCameraUiMeta } from '../vision/cameraState';
 import { ArExperiences } from './ArExperiences';
 import { AutomationLab } from './AutomationLab';
@@ -49,6 +50,8 @@ export function StudioShell() {
   const setCameraState = useFloraStore((s) => s.setCameraState);
   const setVideoDims = useFloraStore((s) => s.setVideoDims);
   const smoothingEnabled = useFloraStore((s) => s.smoothingEnabled);
+  const performancePreset = useFloraStore((s) => s.performancePreset);
+  const gestureControlArmed = useFloraStore((s) => s.gestureControlArmed);
   const calibration = useFloraStore((s) => s.calibration);
   const automationArmed = useFloraStore((s) => s.automationArmed);
   const helpOpen = useFloraStore((s) => s.helpOpen);
@@ -76,10 +79,13 @@ export function StudioShell() {
   rulesRef.current = rules;
   const armedRef = useRef(automationArmed);
   armedRef.current = automationArmed;
+  const gcArmedRef = useRef(gestureControlArmed);
+  gcArmedRef.current = gestureControlArmed;
   const moduleRef = useRef(activeModule);
   moduleRef.current = activeModule;
   const arModeRef = useRef(arSubMode);
   arModeRef.current = arSubMode;
+  const lastUiSyncRef = useRef(0);
 
   const camMeta = getCameraUiMeta(cameraState, cameraDetail);
   const activeNav = NAV_ITEMS.find((n) => n.id === activeModule) ?? NAV_ITEMS[0];
@@ -100,6 +106,10 @@ export function StudioShell() {
   useEffect(() => {
     engineRef.current?.setSmoothingEnabled(smoothingEnabled);
   }, [smoothingEnabled]);
+
+  useEffect(() => {
+    engineRef.current?.setPreset(performancePreset);
+  }, [performancePreset]);
 
   useEffect(() => {
     eventEngineRef.current.setCalibration(calibration);
@@ -129,6 +139,7 @@ export function StudioShell() {
     if (camMeta.canStop && engineRef.current) {
       engineRef.current.stopCamera();
       eventEngineRef.current.reset();
+      perceptionBus.clear();
       setLatestPerception([], []);
       return;
     }
@@ -136,37 +147,62 @@ export function StudioShell() {
     if (!engineRef.current) {
       engineRef.current = new BrowserHandEngine({
         basePath: './',
+        preset: performancePreset,
         onStateChange: (state, detail) => setCameraState(state, detail ?? null),
         onStreamChange: (stream) => setMediaStream(stream),
         onSnapshot: (snap) => {
-          if (snap.videoWidth > 0 && snap.videoHeight > 0) {
-            setVideoDims(snap.videoWidth, snap.videoHeight);
-          }
-          setLatestPerception(snap.hands, snap.faces);
+          // 1. Always publish immediately to zero-render perception bus for silky canvas drawing
+          perceptionBus.publish({
+            source: snap.source,
+            hands: snap.hands,
+            faces: snap.faces,
+            videoWidth: snap.videoWidth,
+            videoHeight: snap.videoHeight,
+            timestampMs: snap.timestampMs,
+            isTrackingLost: snap.source === 'live' && snap.hands.length === 0,
+          });
 
           const events = snap.source === 'live'
             ? eventEngineRef.current.processHands(snap.hands, snap.timestampMs, false)
             : [];
           const swipeEv = events.find((e) => e.type === 'temporal_swipe');
 
-          updateMetrics({
-            source: snap.source,
-            cameraResolution: snap.cameraResolution,
-            activeModel: snap.activeModel,
-            activeDelegate: snap.activeDelegate,
-            handCount: snap.hands.length,
-            faceCount: snap.faces.length,
-            landmarkCount: snap.hands.reduce((sum, h) => sum + h.landmarks.length, 0),
-            gestureState: snap.hands.length ? snap.primaryGesture : 'None',
-            lastTemporalGesture: swipeEv ? swipeEv.gesture : undefined,
-            trackIds: snap.hands.map((h) => h.trackId),
-            inferenceLatencyMs: snap.inferenceLatencyMs,
-            inferenceFps: snap.inferenceFps,
-            landmarkJitter: snap.landmarkJitter,
-            droppedFrames: snap.droppedFrames,
-          });
+          // 2. Direct Gesture Control slide navigation (when explicitly armed inside Gesture Control!)
+          if (swipeEv && moduleRef.current === 'control' && gcArmedRef.current) {
+            if (swipeEv.gesture === 'Swipe Right') executeSafeAction('next_slide', 'live', 'Swipe Right');
+            else if (swipeEv.gesture === 'Swipe Left') executeSafeAction('prev_slide', 'live', 'Swipe Left');
+          }
 
-          // ROOT CAUSE FIX (v5.0): Rules NEVER silently spawn flowers in unrelated modes!
+          // 3. Throttle React store updates to ~5 Hz (200 ms) so UI stays responsive on low-end laptops
+          const now = performance.now();
+          if (snap.source !== 'live' || swipeEv || now - lastUiSyncRef.current >= 200) {
+            lastUiSyncRef.current = now;
+            if (snap.videoWidth > 0 && snap.videoHeight > 0) {
+              setVideoDims(snap.videoWidth, snap.videoHeight);
+            }
+            setLatestPerception(snap.hands, snap.faces);
+            updateMetrics({
+              source: snap.source,
+              cameraResolution: snap.cameraResolution,
+              inferResolution: snap.inferResolution,
+              activeModel: snap.activeModel,
+              activeDelegate: snap.activeDelegate,
+              handCount: snap.hands.length,
+              faceCount: snap.faces.length,
+              landmarkCount: snap.hands.reduce((sum, h) => sum + h.landmarks.length, 0),
+              gestureState: snap.hands.length ? snap.primaryGesture : 'None',
+              lastTemporalGesture: swipeEv ? swipeEv.gesture : undefined,
+              trackIds: snap.hands.map((h) => h.trackId),
+              inferenceLatencyMs: snap.inferenceLatencyMs,
+              medianLatencyMs: snap.medianLatencyMs,
+              p95LatencyMs: snap.p95LatencyMs,
+              inferenceFps: snap.inferenceFps,
+              landmarkJitter: snap.landmarkJitter,
+              droppedFrames: snap.droppedFrames,
+            });
+          }
+
+          // 4. Scoped Automation Lab rules (never fire silently when disarmed)
           for (const ev of events) {
             if (ev.type === 'two_hand_scale' && ev.scaleDelta && moduleRef.current === 'ar' && arModeRef.current === 'garden') {
               scaleSelectedFlower(ev.scaleDelta * 2.5);
@@ -177,7 +213,6 @@ export function StudioShell() {
               if (ev.gesture === 'Unknown') continue;
               const fired = cooldownRef.current.evaluate(ev.gesture, rulesRef.current, ev.timestampMs);
               for (const r of fired) {
-                // Scope garden-mutating rules strictly to when AR Garden is actively open
                 if ((r.action === 'spawn_flower' || r.action === 'grow_selected' || r.action === 'reset_garden') && !(moduleRef.current === 'ar' && arModeRef.current === 'garden')) {
                   continue;
                 }
@@ -188,6 +223,7 @@ export function StudioShell() {
         },
       });
     }
+    engineRef.current.setPreset(performancePreset);
     engineRef.current.setSmoothingEnabled(smoothingEnabled);
     engineRef.current.setFaceDetectionEnabled(faceTrackingOn || (activeModule === 'ar' && arSubMode === 'crown'));
     await engineRef.current.startCamera(sharedVideoRef.current);
@@ -198,7 +234,17 @@ export function StudioShell() {
     const lms = item.landmarks as LandmarkPoint[];
     const handedness = item.handedness as Handedness;
     const classified = classifyGesture(lms, handedness);
-    setLatestPerception([{ trackId: 99, handedness, confidence: 1, landmarks: lms }], []);
+    const hands = [{ trackId: 99, handedness, confidence: 1, landmarks: lms }];
+    perceptionBus.publish({
+      source: 'synthetic',
+      hands,
+      faces: [],
+      videoWidth: 1280,
+      videoHeight: 720,
+      timestampMs: performance.now(),
+      isTrackingLost: false,
+    });
+    setLatestPerception(hands, []);
     updateMetrics({
       source: 'synthetic',
       handCount: 1,
@@ -206,6 +252,8 @@ export function StudioShell() {
       gestureState: classified,
       trackIds: [99],
       inferenceLatencyMs: null,
+      medianLatencyMs: null,
+      p95LatencyMs: null,
       inferenceFps: null,
       landmarkJitter: null,
     });
@@ -372,7 +420,7 @@ export function StudioShell() {
       {/* Slim Engineering Status Bar */}
       <footer className="fv-statusbar">
         <span>
-          FloraVision AI 5.0 • Local On-Device Pipeline • Mirror+Handedness-Flip Active
+          FloraVision AI 5.1 • Local On-Device Pipeline • Mirror+Handedness-Flip Active
         </span>
         <span className="fv-mono">
           Rules: {automationArmed ? 'ARMED' : 'SANDBOX'} • One Euro: {smoothingEnabled ? 'ON' : 'OFF'} • Infer: {camMeta.isLive && metrics.inferenceFps !== null ? `${metrics.inferenceFps.toFixed(1)}Hz` : 'N/A'} • Render: {metrics.fps !== null ? `${metrics.fps.toFixed(1)}Hz` : 'N/A'}

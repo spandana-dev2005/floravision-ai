@@ -122,34 +122,81 @@ function isFingerRaised(lm: LandmarkPoint[], mcpI: number, pipI: number, tipI: n
   return isRadial && isVertical;
 }
 
+export function dist3D(a: LandmarkPoint, b: LandmarkPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
+}
+
+export function jointAngleDeg(a: LandmarkPoint, b: LandmarkPoint, c: LandmarkPoint): number {
+  const ux = a.x - b.x;
+  const uy = a.y - b.y;
+  const uz = (a.z ?? 0) - (b.z ?? 0);
+  const vx = c.x - b.x;
+  const vy = c.y - b.y;
+  const vz = (c.z ?? 0) - (b.z ?? 0);
+  const mag = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz);
+  if (mag < 1e-6) return 180;
+  const cos = Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / mag));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+/**
+ * Orientation-resilient thumb extension detector (v5.1):
+ * Real webcams expose palm-front, dorsal (back-of-hand), rotated, and
+ * foreshortened hands where a single 2D `tip.x < ip.x` check fails and turns
+ * valid Open Palm into "Unknown".
+ *
+ * Uses 3 scale-invariant checks requiring consensus (never forces ambiguous
+ * tucked thumbs in Fist / Peace / One Finger / Rock Sign):
+ *   A) 3D IP joint straightness (angle >= 134 deg & tip reaches past IP)
+ *   B) Abduction away from opposite palm edge (pinky MCP ratio)
+ *   C) Clear separation from index MCP (or matching mirrored lateral direction)
+ */
 function isThumbRaised(lm: LandmarkPoint[], handedness: Handedness): boolean {
   const thumbTip = lm[4];
   const thumbIp = lm[3];
   const thumbMcp = lm[2];
+  const thumbCmc = lm[1];
   const pinkyMcp = lm[17];
   const indexMcp = lm[5];
+  const palmSize = computePalmSize(lm);
+
+  // Strict guard: never treat thumb pinched onto index tip as "raised"
+  if (dist2D(thumbTip, lm[8]) / palmSize < 0.24) return false;
 
   const dThumbPinky = dist2D(thumbTip, pinkyMcp);
   const dIpPinky = dist2D(thumbIp, pinkyMcp);
-  const dTipMcp = dist2D(thumbTip, thumbMcp);
-  const dIpMcp = dist2D(thumbIp, thumbMcp);
+  const dTipMcp = dist3D(thumbTip, thumbMcp);
+  const dIpMcp = dist3D(thumbIp, thumbMcp);
   const dTipIdxMcp = dist2D(thumbTip, indexMcp);
   const dIpIdxMcp = dist2D(thumbIp, indexMcp);
 
-  const hand = handedness.toLowerCase();
-  let isLateral = dThumbPinky > dIpPinky * 1.15;
-  if (hand === 'right') {
-    isLateral = thumbTip.x < thumbIp.x || dThumbPinky > dIpPinky * 1.15;
-  } else if (hand === 'left') {
-    isLateral = thumbTip.x > thumbIp.x || dThumbPinky > dIpPinky * 1.15;
-  }
+  const ipAngle = jointAngleDeg(thumbMcp, thumbIp, thumbTip);
+  const mcpAngle = jointAngleDeg(thumbCmc, thumbMcp, thumbIp);
+  const isStraight = dTipMcp > dIpMcp * 1.04 && ipAngle >= 134 && mcpAngle >= 125;
 
-  return (
-    dThumbPinky > dIpPinky * 1.08 &&
-    dTipMcp > dIpMcp * 1.05 &&
-    dTipIdxMcp > dIpIdxMcp * 0.9 &&
-    isLateral
-  );
+  const isAbducted = dThumbPinky > dIpPinky * 1.05 && dThumbPinky / palmSize > 0.68;
+
+  const hand = handedness.toLowerCase();
+  const isLateralMatch =
+    hand === 'right'
+      ? thumbTip.x < thumbIp.x - palmSize * 0.04
+      : hand === 'left'
+        ? thumbTip.x > thumbIp.x + palmSize * 0.04
+        : dThumbPinky > dIpPinky * 1.12;
+
+  const isClearOfIndex = dTipIdxMcp > dIpIdxMcp * 0.92 && dTipIdxMcp / palmSize > 0.34;
+
+  // Must show real extension away from pinky palm edge (blocks tucked thumbs in Fist/Peace/One)
+  if (dThumbPinky <= dIpPinky * 1.02) return false;
+
+  // Pass via strong canonical abduction + index clearance, OR straight 3D joint + abduction/lateral
+  const score =
+    (isStraight ? 1 : 0) +
+    (isAbducted ? 1 : 0) +
+    (isClearOfIndex ? 1 : 0) +
+    (isLateralMatch ? 1 : 0);
+
+  return score >= 3 || (isAbducted && isClearOfIndex && dTipMcp > dIpMcp * 1.04);
 }
 
 /**
