@@ -9,7 +9,8 @@
 [![Live Demo](https://img.shields.io/badge/Live_Website-GitHub_Pages-22d3ee?style=for-the-badge&logo=github)](https://spandana-dev2005.github.io/floravision-ai/)
 [![CI](https://github.com/spandana-dev2005/floravision-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/spandana-dev2005/floravision-ai/actions/workflows/ci.yml)
 [![Deploy Pages](https://github.com/spandana-dev2005/floravision-ai/actions/workflows/deploy-pages.yml/badge.svg?branch=main)](https://github.com/spandana-dev2005/floravision-ai/actions/workflows/deploy-pages.yml)
-[![Version](https://img.shields.io/badge/Release-v5.2.0--RC-8b5cf6?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Release-v5.2.0--rc.2-8b5cf6?style=for-the-badge)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/Original_Code-MIT-blue?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Inference-100%25_On--Device-10b981?style=for-the-badge)](PRIVACY.md)
 
 <br />
@@ -25,7 +26,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6.4-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-0.176-000000?style=flat-square&logo=threedotjs&logoColor=white)
-![GSAP](https://img.shields.io/badge/GSAP-3.12-88CE02?style=flat-square&logo=greensock&logoColor=black)
+![GSAP](https://img.shields.io/badge/GSAP-3.15-88CE02?style=flat-square&logo=greensock&logoColor=black)
 ![Zustand](https://img.shields.io/badge/Zustand-5.0-433E38?style=flat-square)
 ![Vitest](https://img.shields.io/badge/Vitest-3.2-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-1.52-2EAD33?style=flat-square&logo=playwright&logoColor=white)
@@ -143,7 +144,7 @@ The repository houses **two connected editions** aligned through language-indepe
 - **TypeScript `5.8`** (strict mode, `noUnusedLocals`, `resolveJsonModule`)
 - **Vite `6.4`** (dev server, manual chunk splitting, `copy-wasm.mjs` prebuild hook)
 - **Three.js `0.176`**, **React Three Fiber `9.1`**, & **Drei `10.0`** (lazy holographic 3D hand hero & optional 3D Gesture Garden)
-- **GSAP `3.12` + ScrollTrigger** (scroll-linked storytelling & entrance choreography)
+- **GSAP `3.15.1` + ScrollTrigger** *(Standard `"no charge"` license — not OSI open-source; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))*
 - **Zustand `5.0`** (centralized store, `~5 Hz` throttled UI telemetry sync)
 - **Lucide React `0.511`** (iconography)
 - **Canvas2D API** (zero-render `perceptionBus` overlays, quadratic Bézier Air Canvas)
@@ -266,6 +267,8 @@ floravision-ai/
 │   ├── playwright.config.ts
 │   ├── vercel.json                    # SPA rewrites (excluding /wasm) + security headers
 │   └── vite.config.ts
+├── LICENSE                            # MIT License (original FloraVision AI code only)
+├── licenses/                          # Full third-party license texts & LGPL relinking guide
 ├── FloraVision.spec                   # Optional PyInstaller --onedir spec
 ├── launch_flora.bat / setup_windows.bat
 ├── main.py                            # Desktop entry point
@@ -361,13 +364,13 @@ Full details: [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 - **Single-camera depth:** Interactions operate in normalized 2D screen space and relative palm scale rather than metric 3D reconstruction.
 - **Browser sandbox:** OS cursor control (`VirtualMouse`) remains Windows desktop-exclusive.
 - **Media demo:** Static verified Chromium PNGs only (no recorded GIF/MP4 hero reel committed yet).
-- **License status:** No `LICENSE` file has been added yet pending owner confirmation (**MIT License** recommended for original code; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for Apache-2.0 MediaPipe, LGPLv3 PySide6, and GreenSock GSAP notices).
+- **Licensing & redistribution:** Original FloraVision AI code is licensed under the **[MIT License](LICENSE)** (`Copyright (c) 2026 Spandana Hiremath`). Third-party components, AI models, and runtime binaries remain under separate upstream licenses (Apache-2.0 MediaPipe/OpenCV, LGPLv3 PySide6/Qt6, LGPLv2.1+ FFmpeg, and GSAP `3.15.1` Standard `"no charge"` license) — full texts and LGPL relinking notes are in [`licenses/`](licenses/) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Unresolved binary redistribution notes (e.g., FFmpeg source/build flags, unsigned EXE) are disclosed there honestly.
 
 ### Planned Future Enhancements
 - Collect real-user multi-pose confusion matrices (left/right, varied lighting & skin tones) for `k-NN (k=3)` vs `Nearest-Centroid`.
 - Record a short WebM/GIF demonstration reel of the holographic 3D hero and live touchless presentation workflow.
 - Add optional temporal sequence classifier (e.g., DTW over normalized trajectories) for custom motion gestures.
-- Finalize `v5.2.0` release tag, MIT `LICENSE`, and optional Vercel production mirror once physical webcam checks pass.
+- Finalize `v5.2.0` release tag and optional Vercel production mirror once final compliance checks and release approvals are complete.
 - Standalone signed Windows installer built from `FloraVision.spec` (after reviewing PySide6 LGPLv3 compliance).
 
 ---

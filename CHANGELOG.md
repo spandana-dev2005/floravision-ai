@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.2.0-rc.2 — Final Licensing & Distribution Compliance (2026-12-28)
+
+### Licensing, Compliance & Packaging Hardening
+- **Original Code License:** Added root MIT [`LICENSE`](LICENSE) (`Copyright (c) 2026 Spandana Hiremath`) explicitly separated from third-party dependencies, runtime binaries, fonts, and pretrained models.
+- **Full Third-Party License Bundle (`licenses/`):** Collected verbatim license texts directly from installed build dependencies and official FSF texts (`LGPL-3.0.txt`, `GPL-3.0.txt`, `LGPL-2.1.txt`, `NOTICE-mediapipe.txt`, `APACHE-2.0-mediapipe.txt`, `OPENCV-3RD-PARTY-and-FFMPEG-LGPL21.txt`, `OPENCV-wheel-MIT.txt`, `PYTHON-3.15-PSF.txt`, `NUMPY-LICENSE.txt`, `PILLOW-MIT-CMU.txt`, `MATPLOTLIB-LICENSE.txt`, `PYAUTOGUI-and-subpackages.txt`, `CERTIFI-MPL-2.0.txt`, `SOUNDDEVICE-MIT.txt`, `OTHER-BUNDLED-DEPS-LICENSES.txt`, `PYINSTALLER-COPYING-with-exception.txt`) plus [`licenses/LGPL_COMPLIANCE_AND_RELINKING.md`](licenses/LGPL_COMPLIANCE_AND_RELINKING.md).
+- **Binary Compliance Filtering (`FloraVision.spec`):** Filtered out unused `Qt6VirtualKeyboard*` / `qtvirtualkeyboardplugin.dll` (`GPL-3.0-only`), unused `Qt6Qml*`/`Qt6Quick*`/`Qt6Pdf*`/`qpdf.dll`, and non-x64 / proprietary Steinberg ASIO PortAudio binaries (`libportaudio32bit*`, `libportaudioarm64*`, `*-asio.dll`).
+- **GSAP & Notices Updated (`THIRD_PARTY_NOTICES.md`, `README.md`):** Corrected GSAP version from `3.12` to verified installed `3.15.1` and documented its Standard `"no charge"` license (`https://gsap.com/standard-license`, not OSI open-source), plus disclosed unresolved commercial redistribution items honestly (FFmpeg source/configure flags, Qt/PySide6 upstream source link vs mirrored archive, OpenSSL standalone notice, MSVC runtime, unsigned EXE).
+- **Version Metadata Aligned to `v5.2.0-rc.2`:** Updated `config/settings.py`, `version_info.txt` (`5.2.0.2` / `5.2.0-rc.2`, `Copyright (c) 2026 Spandana Hiremath`), `src/tracking/hand_tracker.py` UA, `web/package.json`, `web/package-lock.json`, and release docs.
+
 ## v5.2.0-rc — Final Release Preparation (2026-12-27)
 
 ### Version Alignment, Licensing & Verification

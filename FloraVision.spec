@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller --onedir specification for FloraVision AI v5.2.0-rc (Windows x64).
+"""PyInstaller --onedir specification for FloraVision AI v5.2.0-rc.2 (Windows x64).
 
 Compatible with Python 3.15 and PyInstaller >= 6.21.0.
 
 Build command:
-    .venv\\Scripts\\python.exe -m PyInstaller --noconfirm --clean FloraVision.spec
+    .venv\\Scripts\\python.exe -m PyInstaller --noconfirm --workpath "$env:TEMP\\fv_pyi_build" FloraVision.spec
 """
 
 from pathlib import Path
@@ -78,6 +78,28 @@ excludes = [
     "PySide6.QtHttpServer",
 ]
 
+# Compliance & architecture filter: drop unused GPL-3.0-only QtVirtualKeyboard
+# (pulled indirectly via platforminputcontexts plugin), unused QML/Quick/PDF Qt DLLs,
+# and non-x64 / proprietary Steinberg ASIO PortAudio binaries (*-asio.dll).
+_EXCLUDED_ENTRY_SUBSTRINGS = (
+    "qtvirtualkeyboardplugin.dll",
+    "qt6virtualkeyboard",
+    "qt6qml",
+    "qt6quick",
+    "qt6pdf",
+    "imageformats/qpdf.dll",
+    "libportaudio32bit",
+    "libportaudioarm64",
+    "-asio.dll",
+)
+
+
+def _keep_entry(entry) -> bool:
+    dest = str(entry[0]).replace("\\", "/").lower()
+    src = str(entry[1]).replace("\\", "/").lower()
+    return not any(tok in dest or tok in src for tok in _EXCLUDED_ENTRY_SUBSTRINGS)
+
+
 a = Analysis(
     [str(project_root / "main.py")],
     pathex=[str(project_root)],
@@ -90,6 +112,9 @@ a = Analysis(
     excludes=excludes,
     noarchive=False,
 )
+
+a.binaries = [b for b in a.binaries if _keep_entry(b)]
+a.datas = [d for d in a.datas if _keep_entry(d)]
 
 pyz = PYZ(a.pure)
 

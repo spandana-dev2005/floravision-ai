@@ -1,7 +1,7 @@
 {
   "name": "floravision-web",
   "private": true,
-  "version": "5.2.0",
+  "version": "5.2.0-rc.2",
   "description": "FloraVision AI 5.2 — Final Release Candidate: privacy-first touchless interaction platform with perceptionBus + 320ms TTL tracking cleanup, 30Hz offscreen inference presets, 3D thumb consensus, holographic wireframe 3D hero, and 6 dark engineering studio modules.",
   "type": "module",
   "scripts": {
