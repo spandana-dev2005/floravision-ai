@@ -6,9 +6,9 @@
 - `floravision-4` (`c864b52`): v4.0 web redesign checkpoint
 - `floravision-5` (`7a7eba6`): v5.0 engineering transformation checkpoint
 - `floravision-5-1` (`9c7fbbf`): v5.1 Signature Edition checkpoint
-- **`floravision-5-2` (current):** **FloraVision AI 5.2 — Final Release Candidate** — fixed floating curtain flowers (`320 ms` TTL + `220 ms` fade + `0.58` confidence), fixed `30 Hz` beat-skip halving & GPU readback stalls, upgraded Air Canvas to full `perceptionBus` cadence, holographic wireframe 3D hand + animated Ch.6 SVG pipeline, mobile `3 × 2` unclipped tab grid, `36/36` Vitest, `5/5` Playwright (`exit 0`, live zero-upload network check, IDB reload persistence), `155/155` Python unittest, full Git history privacy audit clean (`0` hits).
+- **`floravision-5-2` / `origin/main` (current):** **FloraVision AI `v5.2.0-rc` — Final Release Prep** — desktop `APP_VERSION` aligned to `5.2.0-rc` with Windows PE VersionInfo (`5.2.0.0`), FPS indicator audited (no defect), verified SPDX licensing audit (`THIRD_PARTY_NOTICES.md`), **owner-confirmed manual physical webcam + all 8 desktop features on extracted Windows x64 EXE (2026-12-27)**, `155/155` Python unittest, `36/36` Vitest, `5/5` Playwright (`exit 0`), GitHub Pages live.
 
-Nothing has been pushed to any remote repository or deployed publicly. Recommended license (not yet added): **MIT License** (awaiting owner approval).
+Release asset upload, tag movement, and project `LICENSE` selection remain held for owner approval (**MIT License** recommended for original code; review `MouseInfo` GPLv3+ / PySide6 LGPLv3 / FFmpeg notes in `THIRD_PARTY_NOTICES.md`).
 
 ## Verdict
-**Release Candidate — ready for final physical webcam confirmation** (see [DEMO_GUIDE.md](DEMO_GUIDE.md); honest score: **`91 / 100`**).
+**Desktop distribution verified & rebuilt (`v5.2.0-rc`)** — ready for owner review and manual release-asset upload when approved.

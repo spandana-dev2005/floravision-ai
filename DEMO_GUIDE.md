@@ -17,9 +17,9 @@ Run this quick check on your Windows laptop with a **physical webcam** to confir
 
 ---
 
-## Part B — FloraVision Studio Desktop (`.\launch_flora.bat`)
+## Part B — FloraVision Studio Desktop (`FloraVisionAI.exe` / `.\launch_flora.bat`)
 
-9. [ ] Confirm **Virtual Mouse** defaults to **Disarmed (Safe)** with **Dry-Run Preview** checked; test **Enable Mouse** (`Esc` disarms), optional live Notepad test with **`Ctrl+Shift+F12`** global emergency stop, and confirm webcam LED turns off on exit.
+9. [x] **Owner-confirmed (2026-12-27, manual physical webcam test on extracted standalone Windows x64 executable):** All 8 desktop features (Hand Tracking, Finger Counting, Flower Fingers, Flower Magic Effects, Face Detection & Floral Crown, Gesture Recognition, Air Canvas, and Virtual Mouse) verified working by the project owner. *(Recorded distinctly from agent-run automated tests.)*
 
 ---
 

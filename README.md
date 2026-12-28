@@ -338,7 +338,8 @@ Full details: [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 | Vitest | `npm run test` | **7 files, `36/36` passed** | Handedness flip, `contain`/`cover`, One Euro, 3D thumb, `320 ms` TTL, `30 Hz` presets, L+R 10f, `k-NN`/Centroid rejection |
 | Production Build | `npm run build` | **`2229` modules (`41.38 MB` dist)** | Asset probe verified `application/wasm` & binary model MIME responses |
 | Playwright E2E | `npm run e2e -- --workers=1 --trace=off` | **`5/5` passed (exit `0`)** | 3D hero, animated pipeline, 6 modules, IDB reload persistence, `NotAllowedError` sync, `390×844` `3×2` tabs, reduced motion, zero external uploads |
-| Physical Webcam | Manual ([DEMO_GUIDE.md](DEMO_GUIDE.md)) | **Pending post-v5.2 run** | Real lighting, curtain no-hand check, live `p50/p95 ms` |
+| Physical Webcam (Desktop Standalone EXE) | Owner manual test (2026-12-27) | **Owner-Confirmed** | Live physical webcam + all 8 desktop features verified manually by owner *(distinct from automated agent tests)* |
+| Physical Webcam (Web Edition) | Manual ([DEMO_GUIDE.md](DEMO_GUIDE.md)) | **Optional / Pending** | Post-v5.2 browser `p50/p95 ms` capture |
 
 ### Selected Verified Benchmarks ([BENCHMARKS.md](BENCHMARKS.md))
 - **Desktop ROI Speedups (`1280×720` BGR, Python `3.15` / OpenCV `5.0`):** `apply_fingertip_blossoms` `52.86 → 2.95 ms` (`~17.9×`), empty `AirCanvas` skipped (`0.001 ms`), active bbox `57.97 → 3.43 ms` (`~16.7×`), tilted `apply_floral_crown` `29.68 → 9.87 ms` (`3.0×`).

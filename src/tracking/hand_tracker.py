@@ -197,7 +197,7 @@ class HandTracker:
                     dir=model_dir, prefix="hand_landmarker_", suffix=".tmp", delete=False
                 ) as tmp_file:
                     tmp_path = tmp_file.name
-                    req = urllib.request.Request(self.MODEL_URL, headers={"User-Agent": "FloraVisionAI/0.2"})
+                    req = urllib.request.Request(self.MODEL_URL, headers={"User-Agent": "FloraVisionAI/5.2.0-rc"})
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         while True:
                             chunk = resp.read(65536)

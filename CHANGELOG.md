@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.2.0-rc — Final Release Preparation (2026-12-27)
+
+### Version Alignment, Licensing & Verification
+- **Desktop Version Consistency:** Updated `config/settings.py` (`APP_VERSION = "5.2.0-rc"`), `src/tracking/hand_tracker.py` download `User-Agent`, and added Windows PE VersionInfo (`version_info.txt`: `FileVersion 5.2.0.0`, `ProductVersion 5.2.0-rc`) in `FloraVision.spec`.
+- **FPS Indicator Audit:** Confirmed monotonic `0.5 s` rolling FPS calculation, signal wiring, and standby reset (`"—"`) have no defect; left unchanged.
+- **Owner Hardware Verification Recorded:** Documented the owner's manual confirmation (2026-12-27) of live physical webcam + all 8 desktop features on the extracted standalone Windows x64 executable, clearly separated from automated agent tests.
+- **Redistribution Licensing Audit (`THIRD_PARTY_NOTICES.md`):** Verified installed package SPDX licenses from `dist-info` metadata (PySide6 LGPLv3 dynamic linking, MediaPipe/OpenCV Apache-2.0, Pillow `MIT-CMU`, certifi `MPL-2.0`, NumPy/PyAutoGUI BSD, and flagged transitive `MouseInfo` `GPLv3+`!).
+
 ## v5.2.0 — Final Release Candidate (2026-12-26)
 
 ### Root Cause Fixes

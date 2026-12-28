@@ -11,7 +11,7 @@ from typing import List
 # Application Branding
 APP_NAME = "FloraVision AI"
 APP_TAGLINE = "Your Hands. Your Imagination. AI in Motion."
-APP_VERSION = "0.2.0"
+APP_VERSION = "5.2.0-rc"
 
 # Window Geometry
 WINDOW_DEFAULT_WIDTH = 1340

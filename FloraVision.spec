@@ -1,12 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller --onedir specification for FloraVision AI (Python 3.15 compatible >= 6.21.0).
+"""PyInstaller --onedir specification for FloraVision AI v5.2.0-rc (Windows x64).
+
+Compatible with Python 3.15 and PyInstaller >= 6.21.0.
 
 Build command:
     .venv\\Scripts\\python.exe -m PyInstaller --noconfirm --clean FloraVision.spec
 """
 
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
 project_root = Path(SPECPATH)
 
@@ -18,6 +24,9 @@ datas = [
 ]
 datas += collect_data_files("mediapipe", include_py_files=False)
 
+# Explicitly bundle mediapipe native DLLs (e.g., tasks/c/libmediapipe.dll)
+binaries = collect_dynamic_libs("mediapipe")
+
 hiddenimports = collect_submodules("mediapipe") + [
     "PySide6.QtSvg",
     "PySide6.QtSvgWidgets",
@@ -25,16 +34,60 @@ hiddenimports = collect_submodules("mediapipe") + [
     "pyautogui",
 ]
 
+excludes = [
+    "pytest",
+    "mouseinfo",
+    "tkinter",
+    "tkinter.test",
+    "PySide6.QtWebEngineCore",
+    "PySide6.QtWebEngineWidgets",
+    "PySide6.QtWebEngineQuick",
+    "PySide6.QtPdf",
+    "PySide6.QtPdfWidgets",
+    "PySide6.Qt3DCore",
+    "PySide6.Qt3DRender",
+    "PySide6.Qt3DExtras",
+    "PySide6.Qt3DInput",
+    "PySide6.Qt3DLogic",
+    "PySide6.Qt3DAnimation",
+    "PySide6.QtQml",
+    "PySide6.QtQuick",
+    "PySide6.QtQuickWidgets",
+    "PySide6.QtSql",
+    "PySide6.QtMultimedia",
+    "PySide6.QtMultimediaWidgets",
+    "PySide6.QtCharts",
+    "PySide6.QtDataVisualization",
+    "PySide6.QtWebSockets",
+    "PySide6.QtBluetooth",
+    "PySide6.QtNfc",
+    "PySide6.QtPositioning",
+    "PySide6.QtLocation",
+    "PySide6.QtSensors",
+    "PySide6.QtSerialPort",
+    "PySide6.QtTest",
+    "PySide6.QtDesigner",
+    "PySide6.QtHelp",
+    "PySide6.QtOpenGLWidgets",
+    "PySide6.QtScxml",
+    "PySide6.QtStateMachine",
+    "PySide6.QtSpatialAudio",
+    "PySide6.QtTextToSpeech",
+    "PySide6.QtVirtualKeyboard",
+    "PySide6.QtRemoteObjects",
+    "PySide6.QtHttpServer",
+]
+
 a = Analysis(
     [str(project_root / "main.py")],
     pathex=[str(project_root)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "tkinter.test"],
+    excludes=excludes,
     noarchive=False,
 )
 
@@ -52,6 +105,7 @@ exe = EXE(
     upx=False,
     console=False,
     icon=str(project_root / "assets" / "ui" / "app_icon.ico"),
+    version=str(project_root / "version_info.txt"),
 )
 
 coll = COLLECT(
